@@ -1,0 +1,3178 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>স্টার ক্যাফে অনলাইন — হিসাব খাতা</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS for Excel (.xlsx) Export & Import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- QRCode Generator, Live QR Scanner & Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Google Fonts: Hind Siliguri (Bengali) & Inter (Numbers/English) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Hind Siliguri', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .font-num {
+      font-family: 'Inter', 'Hind Siliguri', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    #qr-reader video {
+      width: 100% !important;
+      border-radius: 0.75rem;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-200 selection:text-blue-900">
+
+  <!-- ==================== TOAST NOTIFICATION CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-[92vw] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- ==================== LOGIN / REGISTER SCREEN ==================== -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+      <!-- Top Brand Header -->
+      <div class="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-6 text-white text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center text-3xl shadow-inner mb-3">
+          ⭐
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight">স্টার ক্যাফে অনলাইন</h1>
+        <p class="text-blue-100 text-xs mt-1">ডিজিটাল হিসাব খাতা ও ক্লাউড সিঙ্ক</p>
+      </div>
+
+      <div class="p-6">
+        <!-- Auth Mode Toggle -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5">
+          <button id="tab-login" type="button" onclick="setAuthMode('login')"
+            class="py-2 rounded-lg text-sm font-bold transition bg-white text-blue-700 shadow-sm">
+            লগইন করুন
+          </button>
+          <button id="tab-register" type="button" onclick="setAuthMode('register')"
+            class="py-2 rounded-lg text-sm font-bold transition text-slate-500 hover:text-slate-700">
+            নতুন অ্যাকাউন্ট
+          </button>
+        </div>
+
+        <!-- Email / Password Form -->
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">ইমেইল (Email)</label>
+            <input id="auth-email" type="email" required placeholder="yourname@gmail.com"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">পাসওয়ার্ড (Password)</label>
+            <input id="auth-password" type="password" required minlength="6" placeholder="কমপক্ষে ৬ অক্ষর"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition" />
+          </div>
+
+          <!-- 3-Step DANGER Zero Reset Section (Login mode only) -->
+          <div id="zero-reset-wrapper" class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 transition">
+            <div onclick="handleZeroResetClick()" class="flex items-start gap-3 cursor-pointer select-none">
+              <div id="zero-reset-box"
+                class="mt-0.5 w-5 h-5 rounded-md border-2 border-slate-400 bg-white flex items-center justify-center flex-shrink-0 transition text-white text-xs font-bold">
+              </div>
+              <div class="flex-1">
+                <p class="text-xs font-bold text-slate-700">প্রথম ডিভাইস জিরো রিসেট</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">শুধুমাত্র সম্পূর্ণ নতুন করে ₹0 থেকে শুরু করতে চাইলে ব্যবহার করুন</p>
+              </div>
+            </div>
+
+            <!-- Red DANGER Warning Box (Steps 1, 2, 3) -->
+            <div id="zero-reset-warning" class="hidden mt-3 p-3 rounded-xl bg-red-600 text-white text-xs leading-relaxed shadow-md">
+              <div class="font-extrabold text-sm flex items-center gap-1.5 mb-1">
+                <span>⚠️ DANGER! বিপজ্জনক সতর্কতা</span>
+                <span id="zero-reset-step-badge" class="ml-auto px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-num">ধাপ ১/৩</span>
+              </div>
+              <p id="zero-reset-msg-bn" class="font-semibold"></p>
+              <p id="zero-reset-msg-en" class="text-red-100 text-[11px] mt-1 font-num"></p>
+              <div class="mt-2.5 flex items-center justify-between gap-2">
+                <button type="button" onclick="cancelZeroReset()"
+                  class="px-3 py-1.5 rounded-lg bg-white text-red-700 font-bold text-[11px] hover:bg-red-50 transition">
+                  বাতিল করুন (Cancel)
+                </button>
+                <button id="zero-reset-confirm-btn" type="button" onclick="handleZeroResetClick()"
+                  class="px-3 py-1.5 rounded-lg bg-red-900 hover:bg-red-950 text-white font-bold text-[11px] border border-red-400/50 transition">
+                  হ্যাঁ, আমি জানি (ক্লিক করুন)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button id="auth-submit-btn" type="submit"
+            class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2">
+            <span>লগইন করুন</span>
+          </button>
+        </form>
+
+        <!-- Seamless Secondary Device QR Auto-Login Button -->
+        <div class="mt-4 pt-4 border-t border-slate-200">
+          <button type="button" onclick="openQrScannerModal()"
+            class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+            <span>📷</span>
+            <span>QR স্ক্যান করে লগইন করুন</span>
+          </button>
+          <p class="text-center text-[11px] text-slate-500 mt-1.5">
+            অন্য ডিভাইসের সেটিংস থেকে QR স্ক্যান করে ইমেইল-পাসওয়ার্ড ছাড়াই লগইন করুন
+          </p>
+        </div>
+
+        <p class="text-center text-[11px] text-slate-400 mt-4">
+          🔒 Firebase Cloud Firestore-এ আপনার সব হিসাব সুরক্ষিত ও স্থায়ীভাবে সিঙ্ক থাকে।
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="app-screen" class="hidden min-h-screen flex flex-col pb-12">
+
+    <!-- Compact Top Header -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+      <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center text-lg shadow-sm flex-shrink-0">
+            ⭐
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">স্টার ক্যাফে অনলাইন</h1>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500 font-num">
+              <span id="live-ist-clock">--:--:--</span>
+              <span class="text-slate-300">•</span>
+              <span id="live-ist-date" class="truncate">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <!-- Sync Status Indicator -->
+          <div id="sync-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span id="sync-text" class="hidden sm:inline">সিঙ্কড</span>
+          </div>
+
+          <!-- Settings Gear Button -->
+          <button onclick="openSettingsModal()" title="সেটিংস ও ব্যাকআপ"
+            class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition">
+            <span class="text-base leading-none">⚙️</span>
+            <span class="hidden sm:inline">সেটিংস</span>
+          </button>
+
+          <!-- Logout Button -->
+          <button onclick="handleLogout()" title="লগআউট"
+            class="p-2 sm:px-3 sm:py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs flex items-center gap-1 transition">
+            <span>🚪</span>
+            <span class="hidden md:inline">লগআউট</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl w-full mx-auto px-3 sm:px-5 pt-4 space-y-4">
+
+      <!-- 3+ Days Overdue Alert Banner (Auto-hides when 0 overdue) -->
+      <div id="overdue-banner" class="hidden rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 text-white px-4 py-3 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl flex-shrink-0">🔔</span>
+          <div class="text-xs sm:text-sm">
+            <span class="font-bold">বাকি রিমাইন্ডার অ্যালার্ট:</span>
+            <span id="overdue-banner-text">০ জনের ৩+ দিন ধরে টাকা বাকি আছে।</span>
+          </div>
+        </div>
+        <button onclick="jumpToOverdueTab()"
+          class="px-3 py-1.5 rounded-xl bg-white text-red-700 font-bold text-xs hover:bg-red-50 transition self-start sm:self-auto flex-shrink-0">
+          তালিকা দেখুন →
+        </button>
+      </div>
+
+      <!-- Top Blue "বর্তমান ব্যালেন্স" Card (Directly Editable) -->
+      <section class="rounded-3xl bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-700 text-white p-5 sm:p-6 shadow-lg shadow-blue-600/20">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-blue-100 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+              <span>💰</span> বর্তমান ব্যালেন্স (হাতে + অনলাইন মোট)
+            </p>
+            <div id="card-current-balance" class="text-3xl sm:text-4xl font-extrabold font-num tracking-tight mt-1">
+              ₹0.00
+            </div>
+            <p class="text-[11px] text-blue-200 mt-1">
+              সব জমা/খরচ/ধার/শোধে অটো ক্রেডিট-ডেবিট আপডেট হয়
+            </p>
+          </div>
+          <button onclick="openEditBalanceModal()"
+            class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur text-white text-xs font-bold flex items-center gap-1.5 transition flex-shrink-0">
+            <span>✏️</span>
+            <span>এডিট</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 4 Compact Summary Cards (লাভ, কাজের বাকি, ধার পাবো, দেবো) -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <!-- 1. লাভ -->
+        <div onclick="switchTab('profit')" class="cursor-pointer bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-emerald-300 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">মোট লাভ</span>
+            <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm">📈</span>
+          </div>
+          <div id="card-total-profit" class="text-lg sm:text-xl font-extrabold font-num text-emerald-600 mt-1.5">₹0</div>
+          <div id="card-today-profit" class="text-[11px] text-slate-400 font-num mt-0.5">আজ: ₹0</div>
+        </div>
+
+        <!-- 2. কাজের বাকি (Completely separate from ধার পাবো) -->
+        <div onclick="switchTab('work')" class="cursor-pointer bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-amber-300 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">কাজের বাকি</span>
+            <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm">🧾</span>
+          </div>
+          <div id="card-work-due" class="text-lg sm:text-xl font-extrabold font-num text-amber-600 mt-1.5">₹0</div>
+          <div id="card-work-count" class="text-[11px] text-slate-400 mt-0.5">০ জন বাকি</div>
+        </div>
+
+        <!-- 3. ধার পাবো -->
+        <div onclick="switchTab('loan')" class="cursor-pointer bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-purple-300 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">ধার পাবো</span>
+            <span class="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center text-sm">🤝</span>
+          </div>
+          <div id="card-loan-due" class="text-lg sm:text-xl font-extrabold font-num text-purple-600 mt-1.5">₹0</div>
+          <div id="card-loan-count" class="text-[11px] text-slate-400 mt-0.5">০ জন বাকি</div>
+        </div>
+
+        <!-- 4. দেবো -->
+        <div onclick="switchTab('payable')" class="cursor-pointer bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm hover:border-rose-300 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-500">দেবো (পাওনা)</span>
+            <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-sm">💸</span>
+          </div>
+          <div id="card-payable-due" class="text-lg sm:text-xl font-extrabold font-num text-rose-600 mt-1.5">₹0</div>
+          <div id="card-payable-count" class="text-[11px] text-slate-400 mt-0.5">০ জন পাবে</div>
+        </div>
+      </section>
+
+      <!-- 5 Clean Navigation Tabs -->
+      <nav class="bg-white rounded-2xl p-1.5 border border-slate-200 shadow-sm overflow-x-auto no-scrollbar">
+        <div class="flex sm:grid sm:grid-cols-5 gap-1 min-w-max sm:min-w-0">
+          <button id="nav-profit" onclick="switchTab('profit')"
+            class="tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <span>📈</span> দৈনিক লাভ
+          </button>
+          <button id="nav-work" onclick="switchTab('work')"
+            class="tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <span>🧾</span> কাজের বাকি
+          </button>
+          <button id="nav-loan" onclick="switchTab('loan')"
+            class="tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <span>🤝</span> ধার পাবো
+          </button>
+          <button id="nav-payable" onclick="switchTab('payable')"
+            class="tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <span>💸</span> দেবো
+          </button>
+          <button id="nav-capital" onclick="switchTab('capital')"
+            class="tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+            <span>🏦</span> ক্যাপিটাল ও খরচ
+          </button>
+        </div>
+      </nav>
+
+      <!-- ==================== TAB 1: দৈনিক লাভ ==================== -->
+      <section id="pane-profit" class="tab-pane space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Daily Profit Entry Form (2-Step Morning Capital + Night Closing) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+            <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+              <span>🧮</span> দৈনিক লাভ / ক্ষতি হিসাব
+            </h2>
+
+            <!-- Clean, Minimal Pending Morning Capital Status Bar -->
+            <div id="pending-daily-banner" class="hidden mb-3 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-start justify-between gap-2">
+              <div class="text-xs text-amber-900 leading-snug">
+                <span class="font-bold">🌅</span>
+                <span id="pending-daily-text" class="font-semibold"></span>
+              </div>
+              <div class="flex items-center gap-1 flex-shrink-0">
+                <button type="button" onclick="focusEditMorningCapital()" title="শুরুর টাকা পরিবর্তন করুন"
+                  class="w-6 h-6 rounded-lg bg-white/80 hover:bg-amber-100 text-amber-800 text-[11px] flex items-center justify-center transition">
+                  ✏️
+                </button>
+                <button type="button" onclick="clearPendingMorningCapital()" title="মুছে ফেলুন"
+                  class="w-6 h-6 rounded-lg bg-white/80 hover:bg-red-100 text-red-600 text-[11px] font-bold flex items-center justify-center transition">
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <form onsubmit="handleAddDailyProfit(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">তারিখ</label>
+                <input id="profit-date" type="date" required
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">দিনের শুরুর টাকা (₹)</label>
+                  <input id="profit-open" type="number" step="any" min="0" required placeholder="0" oninput="previewDailyProfit()"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">রাতের শেষের টাকা (₹)</label>
+                  <input id="profit-close" type="number" step="any" min="0" required placeholder="রাত্রে লিখুন" oninput="previewDailyProfit()"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+                </div>
+              </div>
+              <div id="profit-preview-box" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs font-bold">
+                <span class="text-slate-600">মোট হিসাব (লাভ / ক্ষতি):</span>
+                <span id="profit-preview-val" class="font-num text-sm text-slate-800">₹0</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">নোট (ঐচ্ছিক)</label>
+                <input id="profit-note" type="text" placeholder="যেমন: আজকের মোট হিসাব"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-blue-600 outline-none" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                <button type="button" onclick="handleSaveMorningCapital()"
+                  class="w-full py-2.5 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs sm:text-sm transition">
+                  🌅 শুরুর টাকা সেভ করুন
+                </button>
+                <button type="submit"
+                  class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                  ✓ লাভ/ক্ষতি সেভ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 7-Day Profit/Loss Bar Chart -->
+          <div class="lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-base font-bold text-slate-800">গত ৭ দিনের লাভ / ক্ষতি গ্রাফ</h2>
+              <span class="text-xs font-semibold text-slate-400">সবুজ = লাভ | লাল = ক্ষতি</span>
+            </div>
+            <div class="flex-1 min-h-[220px] relative w-full">
+              <canvas id="profit-7day-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Profit History List -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <h3 class="text-sm font-bold text-slate-800 mb-3">দৈনিক লাভের তালিকা</h3>
+          <div id="profit-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: কাজের বাকি ==================== -->
+      <section id="pane-work" class="tab-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <span>🧾</span> নতুন কাজের হিসাব / বাকি এন্ট্রি
+          </h2>
+
+          <!-- 1-Tap Quick Work Buttons -->
+          <div class="mb-3">
+            <p class="text-[11px] font-semibold text-slate-500 mb-1.5">১-ট্যাপ কাজের ধরন:</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="selectQuickWork('ফর্ম ফিলাপ')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">📝 ফর্ম ফিলাপ</button>
+              <button type="button" onclick="selectQuickWork('প্রিন্ট/জেরক্স')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">🖨️ প্রিন্ট/জেরক্স</button>
+              <button type="button" onclick="selectQuickWork('পাসপোর্ট ফটো')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">📸 পাসপোর্ট ফটো</button>
+              <button type="button" onclick="selectQuickWork('অনলাইন কাজ')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">🌐 অনলাইন কাজ</button>
+              <button type="button" onclick="selectQuickWork('রিচার্জ')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">📱 রিচার্জ</button>
+              <button type="button" onclick="selectQuickWork('প্যান/আধার কাজ')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">🪪 প্যান/আধার কাজ</button>
+              <button type="button" onclick="selectQuickWork('ল্যামিনেশন')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">📄 ল্যামিনেশন</button>
+            </div>
+          </div>
+
+          <form onsubmit="handleAddWorkDue(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">কাস্টমারের নাম *</label>
+                <input id="work-name" type="text" required list="work-names-datalist" placeholder="একই নাম হলে অটো-মার্জ হবে"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-blue-600 outline-none" />
+                <datalist id="work-names-datalist"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ফোন নম্বর (ঐচ্ছিক)</label>
+                <input id="work-phone" type="tel" placeholder="10 ডিজিট মোবাইল নম্বর"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">কাজের বিবরণ *</label>
+                <input id="work-desc" type="text" required placeholder="যেমন: ফর্ম ফিলাপ"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-blue-600 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">মোট কাজের টাকা (₹) *</label>
+                <input id="work-total" type="number" step="any" min="0.01" required placeholder="0" oninput="syncWorkPaidPreview()"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+              </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-semibold text-slate-600">সাথে সাথে জমা দিল (₹)</label>
+                  <button type="button" onclick="setWorkFullPaid()" class="text-[11px] font-bold text-emerald-600 hover:underline">
+                    ✓ সম্পূর্ণ দিল
+                  </button>
+                </div>
+                <input id="work-paid" type="number" step="any" min="0" value="0" placeholder="0" oninput="syncWorkPaidPreview()"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">পেমেন্ট মাধ্যম (জমা দিলে)</label>
+                <select id="work-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:border-blue-600 outline-none">
+                  <option value="Cash">💵 Cash (নগদ)</option>
+                  <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+                  <option value="ব্যাংক">🏦 ব্যাংক</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+              <div class="text-xs text-slate-600">
+                বাকি থাকবে: <strong id="work-due-preview" class="font-num text-amber-600">₹0</strong>
+                <span class="text-slate-400 ml-1">(বাকি রাখলে ব্যালেন্স কমবে না; জমা পেলে +Credit হবে)</span>
+              </div>
+              <button type="submit"
+                class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition">
+                + কাজের এন্ট্রি সেভ করুন
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="search-work" type="text" oninput="renderWorkDues()" placeholder="🔍 কাস্টমারের নাম বা ফোন খুঁজুন..."
+            class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm outline-none focus:border-blue-500" />
+          <select id="filter-work" onchange="renderWorkDues()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold">
+            <option value="due">শুধু বাকি আছে</option>
+            <option value="overdue">৩+ দিন বাকি</option>
+            <option value="all">সব কাস্টমার</option>
+          </select>
+        </div>
+
+        <div id="work-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 3: ধার পাবো ==================== -->
+      <section id="pane-loan" class="tab-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <span>🤝</span> নতুন ধার দেওয়া এন্ট্রি (ধার দিলে ব্যালেন্স থেকে -Debit)
+          </h2>
+          <form onsubmit="handleAddLoan(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ব্যক্তির নাম *</label>
+                <input id="loan-name" type="text" required list="loan-names-datalist" placeholder="একই নাম হলে অটো-মার্জ"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-purple-600 outline-none" />
+                <datalist id="loan-names-datalist"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ফোন নম্বর</label>
+                <input id="loan-phone" type="tel" placeholder="10 ডিজিট নম্বর"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-purple-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ধারের পরিমাণ (₹) *</label>
+                <input id="loan-amount" type="number" step="any" min="0.01" required placeholder="0"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-purple-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">মাধ্যম</label>
+                <select id="loan-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:border-purple-600 outline-none">
+                  <option value="Cash">💵 Cash</option>
+                  <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+                  <option value="ব্যাংক">🏦 ব্যাংক</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="loan-note" type="text" placeholder="কারণ / নোট (ঐচ্ছিক)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-purple-600 outline-none" />
+              <button type="submit"
+                class="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm shadow-sm transition">
+                - ধার দিন (Debit)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="search-loan" type="text" oninput="renderLoans()" placeholder="🔍 নাম বা ফোন খুঁজুন..."
+            class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm outline-none focus:border-purple-500" />
+          <select id="filter-loan" onchange="renderLoans()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold">
+            <option value="due">শুধু বাকি আছে</option>
+            <option value="overdue">৩+ দিন বাকি</option>
+            <option value="all">সবাই</option>
+          </select>
+        </div>
+
+        <div id="loan-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 4: দেবো ==================== -->
+      <section id="pane-payable" class="tab-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+            <span>💸</span> টাকা নেওয়া / দেবো এন্ট্রি (নিলে ব্যালেন্সে +Credit)
+          </h2>
+          <form onsubmit="handleAddPayable(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">পাওনাদারের নাম *</label>
+                <input id="payable-name" type="text" required list="payable-names-datalist" placeholder="একই নাম হলে অটো-মার্জ"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-rose-600 outline-none" />
+                <datalist id="payable-names-datalist"></datalist>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ফোন নম্বর</label>
+                <input id="payable-phone" type="tel" placeholder="10 ডিজিট নম্বর"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-rose-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">নেওয়া টাকার পরিমাণ (₹) *</label>
+                <input id="payable-amount" type="number" step="any" min="0.01" required placeholder="0"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-rose-600 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">মাধ্যম</label>
+                <select id="payable-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:border-rose-600 outline-none">
+                  <option value="Cash">💵 Cash</option>
+                  <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+                  <option value="ব্যাংক">🏦 ব্যাংক</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="payable-note" type="text" placeholder="বিবরণ / নোট (ঐচ্ছিক)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-rose-600 outline-none" />
+              <button type="submit"
+                class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition">
+                + টাকা নিন (Credit)
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="search-payable" type="text" oninput="renderPayables()" placeholder="🔍 পাওনাদারের নাম খুঁজুন..."
+            class="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm outline-none focus:border-rose-500" />
+          <select id="filter-payable" onchange="renderPayables()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold">
+            <option value="due">শুধু দিতে বাকি</option>
+            <option value="all">সবাই</option>
+          </select>
+        </div>
+
+        <div id="payable-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 5: ক্যাপিটাল ও খরচ ==================== -->
+      <section id="pane-capital" class="tab-pane hidden space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Add Capital (+Credit) -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-200/80">
+            <h2 class="text-base font-bold text-emerald-800 mb-3 flex items-center gap-2">
+              <span>🏦</span> ক্যাপিটাল যোগ করুন (+Credit)
+            </h2>
+            <form onsubmit="handleAddCapitalOrExpense(event, 'capital')" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">পরিমাণ (₹) *</label>
+                  <input id="cap-amount" type="number" step="any" min="0.01" required placeholder="0"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-emerald-600 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">মাধ্যম</label>
+                  <select id="cap-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                    <option value="Cash">💵 Cash</option>
+                    <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+                    <option value="ব্যাংক">🏦 ব্যাংক</option>
+                  </select>
+                </div>
+              </div>
+              <input id="cap-note" type="text" required placeholder="বিবরণ (যেমন: দোকানে নতুন মূলধন)"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-emerald-600 outline-none" />
+              <button type="submit"
+                class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">
+                + ক্যাপিটাল যোগ করুন
+              </button>
+            </form>
+          </div>
+
+          <!-- Direct Expense (-Debit, NO payback option) -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-red-200/80">
+            <h2 class="text-base font-bold text-red-800 mb-3 flex items-center gap-2">
+              <span>🧾</span> সরাসরি খরচ (-Debit)
+            </h2>
+            <form onsubmit="handleAddCapitalOrExpense(event, 'expense')" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">খরচের পরিমাণ (₹) *</label>
+                  <input id="exp-amount" type="number" step="any" min="0.01" required placeholder="0"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-red-600 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">মাধ্যম</label>
+                  <select id="exp-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+                    <option value="Cash">💵 Cash</option>
+                    <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+                    <option value="ব্যাংক">🏦 ব্যাংক</option>
+                  </select>
+                </div>
+              </div>
+              <input id="exp-note" type="text" required placeholder="খরচের বিবরণ (যেমন: বিদ্যুৎ বিল, পেপার, চা)"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-red-600 outline-none" />
+              <button type="submit"
+                class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition">
+                - সরাসরি খরচ লিখুন
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Capital & Expense History -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-bold text-slate-800">ক্যাপিটাল ও খরচের তালিকা</h3>
+            <div class="flex gap-3 text-xs font-bold font-num">
+              <span class="text-emerald-600">মোট ক্যাপিটাল: <span id="sum-capital">₹0</span></span>
+              <span class="text-red-600">মোট খরচ: <span id="sum-expense">₹0</span></span>
+            </div>
+          </div>
+          <div id="capital-expense-list" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Edit Current Balance Modal -->
+  <div id="modal-edit-balance" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900 mb-1">💰 বর্তমান ব্যালেন্স এডিট করুন</h3>
+      <p class="text-xs text-slate-500 mb-4">আপনার হাতে ও অনলাইনে বর্তমানে মোট যত টাকা আছে তা লিখুন।</p>
+      <form onsubmit="handleSaveEditedBalance(event)" class="space-y-4">
+        <input id="edit-balance-input" type="number" step="any" required
+          class="w-full px-4 py-3 rounded-xl border border-slate-300 text-lg font-bold font-num focus:border-blue-600 outline-none" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-edit-balance')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">বাতিল</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">সেভ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Settle / Payment Modal (Work Due, Loan, Payable) -->
+  <div id="modal-settle" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="settle-modal-title" class="text-base font-bold text-slate-900 mb-1">জমা / শোধ</h3>
+      <p id="settle-modal-sub" class="text-xs text-slate-500 mb-4"></p>
+      <form onsubmit="handleConfirmSettle(event)" class="space-y-3">
+        <input type="hidden" id="settle-type" />
+        <input type="hidden" id="settle-id" />
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-600">টাকার পরিমাণ (₹)</label>
+            <button type="button" onclick="fillFullSettleAmount()" class="text-[11px] font-bold text-blue-600 hover:underline">সম্পূর্ণ টাকা বসান</button>
+          </div>
+          <input id="settle-amount" type="number" step="any" min="0.01" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold font-num focus:border-blue-600 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">পেমেন্ট মাধ্যম</label>
+          <select id="settle-method" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="Cash">💵 Cash (নগদ)</option>
+            <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+            <option value="ব্যাংক">🏦 ব্যাংক</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">নোট (ঐচ্ছিক)</label>
+          <input id="settle-note" type="text" placeholder="যেমন: আংশিক জমা / সম্পূর্ণ শোধ"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-settle')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">বাতিল</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">কনফার্ম করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Inline Phone Edit Modal -->
+  <div id="modal-edit-phone" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900 mb-1">📞 ফোন নম্বর আপডেট করুন</h3>
+      <p id="edit-phone-name" class="text-xs text-slate-500 mb-3"></p>
+      <form onsubmit="handleSavePhone(event)" class="space-y-4">
+        <input type="hidden" id="edit-phone-type" />
+        <input type="hidden" id="edit-phone-id" />
+        <input id="edit-phone-input" type="tel" placeholder="10 ডিজিট মোবাইল নম্বর"
+          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-edit-phone')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">বাতিল</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">সেভ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3B. Quick Add More Due / Loan / Payable Modal -->
+  <div id="modal-quick-add" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-2 mb-3">
+        <div>
+          <h3 id="quick-add-title" class="text-base font-bold text-slate-900">➕ আরও পাওনা যোগ করুন</h3>
+          <p id="quick-add-sub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-quick-add')" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="handleConfirmQuickAdd(event)" class="space-y-3">
+        <input type="hidden" id="quick-add-type" />
+        <input type="hidden" id="quick-add-id" />
+
+        <!-- Work-specific fields -->
+        <div id="quick-add-work-fields" class="hidden space-y-2.5">
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="setQuickWorkDesc('ফর্ম ফিলাপ')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">ফর্ম ফিলাপ</button>
+            <button type="button" onclick="setQuickWorkDesc('প্রিন্ট/জেরক্স')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">প্রিন্ট/জেরক্স</button>
+            <button type="button" onclick="setQuickWorkDesc('পাসপোর্ট ফটো')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">ফটো</button>
+            <button type="button" onclick="setQuickWorkDesc('অনলাইন কাজ')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">অনলাইন কাজ</button>
+            <button type="button" onclick="setQuickWorkDesc('রিচার্জ')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">রিচার্জ</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">কাজের বিবরণ *</label>
+            <input id="quick-add-work-desc" type="text" placeholder="যেমন: ফর্ম ফিলাপ"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:border-blue-600 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label id="quick-add-amount-label" class="block text-xs font-semibold text-slate-600 mb-1">টাকার পরিমাণ (₹) *</label>
+          <input id="quick-add-amount" type="number" step="any" min="0.01" required placeholder="0"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold font-num focus:border-blue-600 outline-none" />
+        </div>
+
+        <!-- Immediate paid (Work only) -->
+        <div id="quick-add-paid-wrap" class="hidden">
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-semibold text-slate-600">সাথে সাথে জমা দিল (₹)</label>
+            <button type="button" onclick="setQuickWorkFullPaid()" class="text-[11px] font-bold text-emerald-600 hover:underline">✓ সম্পূর্ণ দিল</button>
+          </div>
+          <input id="quick-add-paid" type="number" step="any" min="0" value="0" placeholder="0"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-num focus:border-blue-600 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">পেমেন্ট মাধ্যম</label>
+          <select id="quick-add-method" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+            <option value="Cash">💵 Cash (নগদ)</option>
+            <option value="UPI/অনলাইন">📲 UPI/অনলাইন</option>
+            <option value="ব্যাংক">🏦 ব্যাংক</option>
+          </select>
+        </div>
+
+        <div id="quick-add-note-wrap">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">কারণ / নোট (ঐচ্ছিক)</label>
+          <input id="quick-add-note" type="text" placeholder="নোট লিখুন..."
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-quick-add')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">বাতিল</button>
+          <button id="quick-add-submit-btn" type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">+ যোগ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Settings, Storage, Link with Device (QR), Excel & 30-Day Backups Modal -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">⚙️ সেটিংস, ব্যাকআপ ও ডিভাইস লিংক</h3>
+          <p id="settings-user-email" class="text-xs text-slate-500 font-num"></p>
+        </div>
+        <button onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Storage Usage Meter & 90% Auto-Compact -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-slate-700">☁️ ক্লাউড স্টোরেজ ব্যবহার (Firestore ১ MB সীমা)</span>
+            <span id="storage-usage-text" class="text-xs font-extrabold font-num text-blue-700">0 KB (0%)</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div id="storage-usage-bar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 1%"></div>
+          </div>
+          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-500">৯০% (~৯০০ KB) হলে অটো-কম্প্যাক্ট হয়ে পুরোনো ব্যাকআপ ও শোধ হওয়া ডিটেইলস ছোট সারাংশ হবে।</p>
+            <button onclick="manualCompactNow()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition">
+              🗜️ এখনই কম্প্যাক্ট করুন
+            </button>
+          </div>
+        </div>
+
+        <!-- Seamless Link with Device (QR Code Auto-Login) Section -->
+        <div class="rounded-2xl bg-indigo-50/80 border border-indigo-200 p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-bold text-indigo-950 flex items-center gap-1.5">
+                <span>🔗</span> ডিভাইস লিংক করুন (QR কোড)
+              </h4>
+              <p class="text-xs text-indigo-800/80 mt-0.5">
+                অন্য মোবাইল বা ল্যাপটপে ইমেইল-পাসওয়ার্ড না লিখেই QR কোড স্ক্যান করে সরাসরি লগইন ও লাইভ সিঙ্ক করুন।
+              </p>
+            </div>
+            <button onclick="openLinkDeviceModal()"
+              class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5 flex-shrink-0">
+              <span>📱</span> QR কোড দেখান
+            </button>
+          </div>
+        </div>
+
+        <!-- Excel (.xlsx) Export & Import -->
+        <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4">
+          <h4 class="text-sm font-bold text-emerald-950 mb-2">📊 এক্সেল (.xlsx) এক্সপোর্ট ও ইম্পোর্ট</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button onclick="exportToExcel()"
+              class="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <span>⬇️</span> এক্সেল ডাউনলোড (.xlsx)
+            </button>
+            <label class="cursor-pointer py-2.5 px-4 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <span>⬆️</span> এক্সেল ইম্পোর্ট (.xlsx)
+              <input type="file" accept=".xlsx,.xls" onchange="importFromExcel(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 30-Day Auto-Backup & 1-Click Restore -->
+        <div class="rounded-2xl border border-slate-200 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h4 class="text-sm font-bold text-slate-900">🗂️ ৩০ দিনের অটো-ব্যাকআপ ও ১-ক্লিক রিস্টোর</h4>
+              <p class="text-[11px] text-slate-500">প্রতিদিন অটোমেটিক তারিখ অনুযায়ী ব্যাকআপ ও রিসেট সেফটি ব্যাকআপ এখানে থাকে।</p>
+            </div>
+            <button onclick="createManualBackupNow()" class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs">
+              + এখনই ব্যাকআপ
+            </button>
+          </div>
+          <div id="backup-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Link with Device (Primary Device QR Generator Modal) -->
+  <div id="modal-link-device" class="hidden fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-gradient-to-r from-indigo-600 to-blue-700 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">🔗 ডিভাইস লিংক করুন (QR কোড)</h3>
+          <p class="text-[11px] text-indigo-100">অন্য ডিভাইসে QR স্ক্যান করে অটো-লগইন</p>
+        </div>
+        <button onclick="closeModal('modal-link-device')" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Password Unlock View (shown if password not cached in sessionStorage) -->
+        <form id="qr-unlock-form" onsubmit="handleUnlockQrPassword(event)" class="hidden space-y-3">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+            নিরাপত্তার জন্য QR কোড তৈরি করতে একবার আপনার অ্যাকাউন্টের পাসওয়ার্ড দিন।
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">পাসওয়ার্ড (Password)</label>
+            <input id="qr-unlock-password" type="password" required minlength="6" placeholder="আপনার লগইন পাসওয়ার্ড লিখুন"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-num focus:border-indigo-600 outline-none" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">
+            QR কোড তৈরি করুন
+          </button>
+        </form>
+
+        <!-- Active QR View -->
+        <div id="qr-active-view" class="hidden space-y-4 text-center">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold font-num">
+            <span>⏳ মেয়াদ বাকি:</span>
+            <span id="qr-countdown-text">02:00</span>
+          </div>
+
+          <div class="flex justify-center">
+            <div class="p-4 bg-white rounded-2xl border-2 border-slate-200 shadow-inner inline-block relative">
+              <div id="qr-code-container" class="w-[210px] h-[210px] flex items-center justify-center"></div>
+              <div id="qr-expired-overlay" class="hidden absolute inset-0 bg-white/95 rounded-2xl flex flex-col items-center justify-center p-4">
+                <span class="text-2xl mb-1">⏰</span>
+                <p class="text-xs font-bold text-red-600 mb-2">QR কোডের মেয়াদ শেষ</p>
+                <button type="button" onclick="generateLinkDeviceQr()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                  নতুন QR তৈরি করুন
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="generateLinkDeviceQr()"
+              class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition">
+              🔄 নতুন QR তৈরি করুন
+            </button>
+            <button type="button" onclick="copyQrPairingLink()"
+              class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
+              📋 লিংক কপি করুন
+            </button>
+          </div>
+
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 leading-relaxed">
+            ⚠️ <strong>নিরাপত্তা বার্তা:</strong> এই QR কোডটি ২ মিনিটের জন্য বৈধ। অন্য ডিভাইস থেকে স্ক্যান করলে ইমেইল-পাসওয়ার্ড ছাড়াই সরাসরি লগইন ও লাইভ সিঙ্ক শুরু হবে।
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Secondary Device QR Scanner & Paste Link Modal -->
+  <div id="modal-qr-scanner" class="hidden fixed inset-0 z-[70] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">📷 QR স্ক্যান করে লগইন</h3>
+          <p class="text-[11px] text-slate-300">প্রাইমারি ডিভাইসের QR কোডের দিকে ক্যামেরা ধরুন</p>
+        </div>
+        <button onclick="closeModal('modal-qr-scanner')" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="rounded-2xl overflow-hidden bg-slate-950 border border-slate-200 min-h-[220px] flex items-center justify-center relative">
+          <div id="qr-reader" class="w-full"></div>
+        </div>
+        <div id="qr-scanner-status" class="text-center text-xs font-semibold text-slate-500">
+          ক্যামেরা চালু হচ্ছে...
+        </div>
+
+        <div class="pt-3 border-t border-slate-200">
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">অথবা কপি করা পেয়ারিং লিংক পেস্ট করুন:</label>
+          <form onsubmit="handlePasteQrLogin(event)" class="flex gap-2">
+            <input id="qr-paste-input" type="text" required placeholder="https://...#qrlogin=..."
+              class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-num focus:border-blue-600 outline-none" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex-shrink-0">
+              লগইন
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Custom Confirmation Modal (Replaces window.confirm) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 mb-1.5">নিশ্চিত করুন</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 leading-relaxed mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-no-btn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">বাতিল</button>
+        <button id="confirm-yes-btn" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs">হ্যাঁ, নিশ্চিত</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE & APP LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      initializeFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    /* ==================== 1. FIREBASE INITIALIZATION ==================== */
+    const firebaseConfig = {
+      apiKey: "AIzaSyBPJbINKPbuIbKMhurB5WHjVWUDNOkmbTs",
+      authDomain: "star-cafe-online-9714b.firebaseapp.com",
+      projectId: "star-cafe-online-9714b",
+      storageBucket: "star-cafe-online-9714b.firebasestorage.app",
+      messagingSenderId: "425142684356",
+      appId: "1:425142684356:web:9fe74b4be81db36585d791",
+      measurementId: "G-M8H5CLWNFS"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+      useFetchStreams: false
+    });
+
+    /* ==================== 2. CONSTANTS & INITIAL ZERO STATE ==================== */
+    const COLLECTION_NAME = "cyber_cafe_users";
+    const SHOP_NAME = "স্টার ক্যাফে অনলাইন";
+    const SHOP_UPI = "6295353023";
+    const MAX_DAILY_BACKUPS = 30;
+    const DOC_LIMIT_BYTES = 1000 * 1024;
+    const COMPACT_THRESHOLD_BYTES = 900 * 1024;
+    const QR_CRED_SESSION_KEY = "starcafe_qr_session_cred_v1";
+    const QR_XOR_SECRET = "StarCafeOnline#9714b!SyncKey";
+    const QR_TTL_MS = 120000;
+    const PENDING_DAILY_LOCAL_KEY = "starcafe_pending_daily_v1";
+
+    function createEmptyState() {
+      return {
+        currentBalance: 0,
+        pendingDaily: null,    // { date: 'YYYY-MM-DD', start: number }
+        dailyProfits: [],      // { id, date, open, close, profit, note, createdAt }
+        workDues: [],          // { id, name, phone, balance, dueStartDate, transactions: [...] }
+        loansGiven: [],        // { id, name, phone, balance, dueStartDate, transactions: [...] }
+        payables: [],          // { id, name, phone, balance, dueStartDate, transactions: [...] }
+        capitalExpenses: [],   // { id, type: 'capital'|'expense', amount, method, note, date, balanceEffect, createdAt }
+        backups: [],           // { id, date, label, type: 'auto'|'manual'|'pre-reset', createdAt, data }
+        lastBackupDate: "",
+        updatedAt: Date.now()
+      };
+    }
+
+    let currentUser = null;
+    let state = createEmptyState();
+    let unsubscribeSnapshot = null;
+    let activeTab = "profit";
+    let authMode = "login";
+    let zeroResetStep = 0; // 0 = off, 1 = warn1, 2 = warn2, 3 = armed
+    let pendingZeroResetOnLogin = false;
+    let profitChartInstance = null;
+    let qrCountdownTimer = null;
+    let currentPairingUrl = "";
+    let html5QrScanner = null;
+    let isScannerRunning = false;
+    let currentSettleMax = 0;
+    const expandedHistoryIds = new Set();
+
+    /* ==================== 3. UTILITY FUNCTIONS ==================== */
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function round2(n) {
+      const val = Number(n);
+      if (!Number.isFinite(val)) return 0;
+      return Math.round(val * 100) / 100;
+    }
+
+    function formatINR(n) {
+      const val = round2(n);
+      const sign = val < 0 ? "-" : "";
+      const abs = Math.abs(val);
+      return sign + "₹" + abs.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+    }
+
+    function formatINR2(n) {
+      const val = round2(n);
+      const sign = val < 0 ? "-" : "";
+      const abs = Math.abs(val);
+      return sign + "₹" + abs.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizeName(name) {
+      return String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function getISTDateObj(d = new Date()) {
+      const utcMs = d.getTime() + d.getTimezoneOffset() * 60000;
+      return new Date(utcMs + 5.5 * 3600000);
+    }
+
+    function getISTDateStr(d = new Date()) {
+      const ist = getISTDateObj(d);
+      const y = ist.getFullYear();
+      const m = String(ist.getMonth() + 1).padStart(2, "0");
+      const day = String(ist.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getISTTimeStr(d = new Date()) {
+      const ist = getISTDateObj(d);
+      return ist.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true });
+    }
+
+    function daysBetween(startDateStr, endDateStr = getISTDateStr()) {
+      if (!startDateStr) return 0;
+      const [sy, sm, sd] = startDateStr.split("-").map(Number);
+      const [ey, em, ed] = endDateStr.split("-").map(Number);
+      if (!sy || !ey) return 0;
+      const sUtc = Date.UTC(sy, sm - 1, sd);
+      const eUtc = Date.UTC(ey, em - 1, ed);
+      return Math.max(0, Math.floor((eUtc - sUtc) / 86400000));
+    }
+
+    function startISTClock() {
+      const tick = () => {
+        const now = new Date();
+        const clockEl = document.getElementById("live-ist-clock");
+        const dateEl = document.getElementById("live-ist-date");
+        if (clockEl) clockEl.textContent = getISTTimeStr(now);
+        if (dateEl) {
+          const ist = getISTDateObj(now);
+          dateEl.textContent = ist.toLocaleDateString("bn-IN", { day: "numeric", month: "short", year: "numeric" });
+        }
+      };
+      tick();
+      setInterval(tick, 1000);
+    }
+
+    function showToast(msg, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const palette = {
+        success: "bg-emerald-600 text-white border-emerald-500",
+        error: "bg-red-600 text-white border-red-500",
+        warning: "bg-amber-500 text-white border-amber-400",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold transition-all duration-300 ${palette[type] || palette.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-6px)";
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function askConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById("modal-confirm");
+        document.getElementById("confirm-title").textContent = title;
+        document.getElementById("confirm-message").textContent = message;
+        modal.classList.remove("hidden");
+
+        const yesBtn = document.getElementById("confirm-yes-btn");
+        const noBtn = document.getElementById("confirm-no-btn");
+
+        const cleanup = (ans) => {
+          modal.classList.add("hidden");
+          yesBtn.onclick = null;
+          noBtn.onclick = null;
+          resolve(ans);
+        };
+        yesBtn.onclick = () => cleanup(true);
+        noBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    function setSyncStatus(status) {
+      const badge = document.getElementById("sync-status-badge");
+      const dot = document.getElementById("sync-dot");
+      const text = document.getElementById("sync-text");
+      if (!badge || !dot || !text) return;
+
+      if (status === "saving") {
+        badge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-bold";
+        dot.className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
+        text.textContent = "সেভ হচ্ছে...";
+      } else if (status === "error") {
+        badge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold";
+        dot.className = "w-2 h-2 rounded-full bg-red-500";
+        text.textContent = "অফলাইন/এরর";
+      } else {
+        badge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        text.textContent = "সিঙ্কড";
+      }
+    }
+
+    window.closeModal = function(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+      if (id === "modal-link-device" && qrCountdownTimer) {
+        clearInterval(qrCountdownTimer);
+        qrCountdownTimer = null;
+      }
+      if (id === "modal-qr-scanner") {
+        stopQrScanner();
+      }
+    };
+
+    /* ==================== 4. STORAGE, BACKUP & 90% AUTO-COMPACT ==================== */
+    function getByteSize(obj) {
+      try {
+        return new Blob([JSON.stringify(obj)]).size;
+      } catch (e) {
+        return JSON.stringify(obj).length * 2;
+      }
+    }
+
+    function getSnapshotDataOnly(srcState) {
+      return {
+        currentBalance: round2(srcState.currentBalance),
+        pendingDaily: srcState.pendingDaily ? { date: srcState.pendingDaily.date, start: round2(srcState.pendingDaily.start) } : null,
+        dailyProfits: JSON.parse(JSON.stringify(srcState.dailyProfits || [])),
+        workDues: JSON.parse(JSON.stringify(srcState.workDues || [])),
+        loansGiven: JSON.parse(JSON.stringify(srcState.loansGiven || [])),
+        payables: JSON.parse(JSON.stringify(srcState.payables || [])),
+        capitalExpenses: JSON.parse(JSON.stringify(srcState.capitalExpenses || []))
+      };
+    }
+
+    function normalizeState(raw) {
+      const base = createEmptyState();
+      if (!raw || typeof raw !== "object") return base;
+      const pendingDaily = raw.pendingDaily && typeof raw.pendingDaily === "object" && !Number.isNaN(Number(raw.pendingDaily.start))
+        ? { date: String(raw.pendingDaily.date || getISTDateStr()), start: round2(raw.pendingDaily.start) }
+        : null;
+      return {
+        currentBalance: round2(raw.currentBalance),
+        pendingDaily,
+        dailyProfits: Array.isArray(raw.dailyProfits) ? raw.dailyProfits : [],
+        workDues: Array.isArray(raw.workDues) ? raw.workDues : [],
+        loansGiven: Array.isArray(raw.loansGiven) ? raw.loansGiven : [],
+        payables: Array.isArray(raw.payables) ? raw.payables : [],
+        capitalExpenses: Array.isArray(raw.capitalExpenses) ? raw.capitalExpenses : [],
+        backups: Array.isArray(raw.backups) ? raw.backups : [],
+        lastBackupDate: raw.lastBackupDate || "",
+        updatedAt: raw.updatedAt || Date.now()
+      };
+    }
+
+    function ensureDailyAutoBackup(targetState) {
+      const today = getISTDateStr();
+      const hasData =
+        targetState.currentBalance !== 0 ||
+        targetState.dailyProfits.length > 0 ||
+        targetState.workDues.length > 0 ||
+        targetState.loansGiven.length > 0 ||
+        targetState.payables.length > 0 ||
+        targetState.capitalExpenses.length > 0;
+
+      if (!hasData) return;
+
+      const existingIdx = targetState.backups.findIndex((b) => b.type === "auto" && b.date === today);
+      const snap = {
+        id: existingIdx >= 0 ? targetState.backups[existingIdx].id : uid(),
+        date: today,
+        label: `দৈনিক অটো-ব্যাকআপ (${today})`,
+        type: "auto",
+        createdAt: Date.now(),
+        data: getSnapshotDataOnly(targetState)
+      };
+
+      if (existingIdx >= 0) {
+        targetState.backups[existingIdx] = snap;
+      } else {
+        targetState.backups.unshift(snap);
+      }
+      targetState.lastBackupDate = today;
+
+      // Keep at most 30 daily auto-backups (preserve pre-reset safety backups)
+      const autoList = targetState.backups.filter((b) => b.type === "auto").slice(0, MAX_DAILY_BACKUPS);
+      const otherList = targetState.backups.filter((b) => b.type !== "auto").slice(0, 5);
+      targetState.backups = [...autoList, ...otherList].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function compactStateIfNeeded(targetState, force = false) {
+      let bytes = getByteSize(targetState);
+      if (!force && bytes < COMPACT_THRESHOLD_BYTES) return false;
+
+      let compacted = false;
+
+      // Step 1: Summarize old settled accounts' detailed transactions (never touch real balances or dailyProfits)
+      const summarizeSettled = (arr) => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach((acc) => {
+          if (round2(acc.balance) === 0 && Array.isArray(acc.transactions) && acc.transactions.length > 2) {
+            const count = acc.transactions.length;
+            const lastDate = acc.transactions[0]?.date || getISTDateStr();
+            acc.transactions = [
+              {
+                id: uid(),
+                kind: "summary",
+                amount: 0,
+                method: "সারাংশ",
+                note: `কম্প্যাক্ট সারাংশ (${count}টি শোধ হওয়া এন্ট্রি)`,
+                date: lastDate,
+                balanceEffect: 0,
+                createdAt: Date.now()
+              }
+            ];
+            compacted = true;
+          }
+        });
+      };
+
+      summarizeSettled(targetState.workDues);
+      summarizeSettled(targetState.loansGiven);
+      summarizeSettled(targetState.payables);
+
+      // Step 2: Trim oldest backups while size >= 85%
+      bytes = getByteSize(targetState);
+      while (bytes >= DOC_LIMIT_BYTES * 0.85 && targetState.backups.length > 2) {
+        targetState.backups.pop();
+        compacted = true;
+        bytes = getByteSize(targetState);
+      }
+
+      // Step 3: If still huge, keep only 1 most recent backup
+      if (bytes >= COMPACT_THRESHOLD_BYTES && targetState.backups.length > 1) {
+        targetState.backups = targetState.backups.slice(0, 1);
+        compacted = true;
+      }
+
+      return compacted;
+    }
+
+    async function saveStateToCloud() {
+      if (!currentUser) return;
+      try {
+        setSyncStatus("saving");
+        state.updatedAt = Date.now();
+        ensureDailyAutoBackup(state);
+        const didCompact = compactStateIfNeeded(state, false);
+        const ref = doc(db, COLLECTION_NAME, currentUser.uid);
+        await setDoc(ref, state);
+        setSyncStatus("synced");
+        updateStorageUI();
+        if (didCompact) {
+          showToast("স্টোরেজ ৯০% ছাড়ানোয় অটো-কম্প্যাক্ট করা হয়েছে (আসল ব্যালেন্স ও লাভ অক্ষুণ্ণ আছে)।", "warning");
+        }
+      } catch (err) {
+        console.error("Save error:", err);
+        setSyncStatus("error");
+        showToast("ক্লাউডে সেভ করতে সমস্যা হয়েছে: " + (err.message || err), "error");
+      }
+    }
+
+    function updateStorageUI() {
+      const bytes = getByteSize(state);
+      const kb = (bytes / 1024).toFixed(1);
+      const pct = Math.min(100, Math.round((bytes / DOC_LIMIT_BYTES) * 100));
+      const textEl = document.getElementById("storage-usage-text");
+      const barEl = document.getElementById("storage-usage-bar");
+      if (textEl) textEl.textContent = `${kb} KB (${pct}%)`;
+      if (barEl) {
+        barEl.style.width = `${Math.max(2, pct)}%`;
+        barEl.className = `h-full rounded-full transition-all duration-300 ${
+          pct >= 85 ? "bg-red-600" : pct >= 60 ? "bg-amber-500" : "bg-blue-600"
+        }`;
+      }
+    }
+
+    /* ==================== 5. AUTHENTICATION & 3-STEP DANGER ZERO RESET ==================== */
+    window.setAuthMode = function(mode) {
+      authMode = mode;
+      const loginBtn = document.getElementById("tab-login");
+      const regBtn = document.getElementById("tab-register");
+      const submitBtn = document.getElementById("auth-submit-btn");
+      const resetWrap = document.getElementById("zero-reset-wrapper");
+
+      if (mode === "login") {
+        loginBtn.className = "py-2 rounded-lg text-sm font-bold transition bg-white text-blue-700 shadow-sm";
+        regBtn.className = "py-2 rounded-lg text-sm font-bold transition text-slate-500 hover:text-slate-700";
+        submitBtn.innerHTML = "<span>লগইন করুন</span>";
+        resetWrap.classList.remove("hidden");
+      } else {
+        regBtn.className = "py-2 rounded-lg text-sm font-bold transition bg-white text-blue-700 shadow-sm";
+        loginBtn.className = "py-2 rounded-lg text-sm font-bold transition text-slate-500 hover:text-slate-700";
+        submitBtn.innerHTML = "<span>নতুন অ্যাকাউন্ট তৈরি করুন</span>";
+        resetWrap.classList.add("hidden");
+        cancelZeroReset();
+      }
+    };
+
+    function updateZeroResetUI() {
+      const box = document.getElementById("zero-reset-box");
+      const warn = document.getElementById("zero-reset-warning");
+      const badge = document.getElementById("zero-reset-step-badge");
+      const msgBn = document.getElementById("zero-reset-msg-bn");
+      const msgEn = document.getElementById("zero-reset-msg-en");
+      const confirmBtn = document.getElementById("zero-reset-confirm-btn");
+      const wrapper = document.getElementById("zero-reset-wrapper");
+
+      if (zeroResetStep === 0) {
+        box.className = "mt-0.5 w-5 h-5 rounded-md border-2 border-slate-400 bg-white flex items-center justify-center flex-shrink-0 transition text-white text-xs font-bold";
+        box.textContent = "";
+        warn.classList.add("hidden");
+        wrapper.className = "rounded-2xl border border-slate-200 bg-slate-50 p-3.5 transition";
+      } else if (zeroResetStep === 1) {
+        box.className = "mt-0.5 w-5 h-5 rounded-md border-2 border-red-500 bg-red-100 flex items-center justify-center flex-shrink-0 transition text-red-700 text-xs font-bold";
+        box.textContent = "!";
+        warn.classList.remove("hidden");
+        badge.textContent = "ধাপ ১/৩";
+        msgBn.textContent = "সতর্কতা: এটি চালু করলে আপনার ক্লাউডের সমস্ত হিসাব মুছে গিয়ে ₹0 হয়ে যাবে!";
+        msgEn.textContent = "DANGER (1/3): Enabling Zero Reset will wipe ALL cloud data and reset everything to ₹0!";
+        confirmBtn.textContent = "বুঝেছি, পরের ধাপে যান (২/৩)";
+        wrapper.className = "rounded-2xl border-2 border-red-400 bg-red-50 p-3.5 transition";
+      } else if (zeroResetStep === 2) {
+        box.className = "mt-0.5 w-5 h-5 rounded-md border-2 border-red-600 bg-red-200 flex items-center justify-center flex-shrink-0 transition text-red-800 text-xs font-bold";
+        box.textContent = "!!";
+        warn.classList.remove("hidden");
+        badge.textContent = "ধাপ ২/৩";
+        msgBn.textContent = "শেষ সতর্কতা: আপনি কি নিশ্চিত? লগইন করার সাথে সাথেই সব ডেটা ₹0 রিসেট হবে (রিসেটের আগে একটি সেফটি ব্যাকআপ রাখা হবে)।";
+        msgEn.textContent = "FINAL DANGER (2/3): Click once more to ARM Zero Reset. All cloud records will be cleared on login!";
+        confirmBtn.textContent = "৩য় বার কনফার্ম করুন (টিক অন হবে)";
+        wrapper.className = "rounded-2xl border-2 border-red-600 bg-red-50 p-3.5 transition";
+      } else if (zeroResetStep === 3) {
+        box.className = "mt-0.5 w-5 h-5 rounded-md border-2 border-red-700 bg-red-600 flex items-center justify-center flex-shrink-0 transition text-white text-xs font-bold";
+        box.textContent = "✓";
+        warn.classList.remove("hidden");
+        badge.textContent = "সক্রিয় (৩/৩)";
+        msgBn.textContent = "✓ জিরো রিসেট টিক অন হয়েছে! এখন লগইন করলে সেফটি ব্যাকআপ রেখে সব হিসাব ₹0 থেকে শুরু হবে।";
+        msgEn.textContent = "ARMED (3/3): Zero Reset is CHECKED. Logging in now will reset cloud data to ₹0.";
+        confirmBtn.textContent = "টিক বন্ধ করুন";
+        wrapper.className = "rounded-2xl border-2 border-red-700 bg-red-100 p-3.5 transition";
+      }
+    }
+
+    window.handleZeroResetClick = function() {
+      if (zeroResetStep < 3) {
+        zeroResetStep += 1;
+      } else {
+        zeroResetStep = 0;
+      }
+      updateZeroResetUI();
+    };
+
+    window.cancelZeroReset = function() {
+      zeroResetStep = 0;
+      updateZeroResetUI();
+    };
+
+    function cacheSessionCredentials(email, password) {
+      try {
+        const raw = JSON.stringify({ e: email, p: password });
+        sessionStorage.setItem(QR_CRED_SESSION_KEY, xorEncode(raw));
+      } catch (e) {}
+    }
+
+    function readSessionCredentials() {
+      try {
+        const enc = sessionStorage.getItem(QR_CRED_SESSION_KEY);
+        if (!enc) return null;
+        const parsed = JSON.parse(xorDecode(enc));
+        if (parsed && parsed.e && parsed.p) return parsed;
+      } catch (e) {}
+      return null;
+    }
+
+    window.handleAuthSubmit = async function(e) {
+      e.preventDefault();
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      const btn = document.getElementById("auth-submit-btn");
+
+      btn.disabled = true;
+      btn.innerHTML = "<span>অপেক্ষা করুন...</span>";
+
+      try {
+        if (authMode === "login") {
+          pendingZeroResetOnLogin = (zeroResetStep === 3);
+          await signInWithEmailAndPassword(auth, email, password);
+          cacheSessionCredentials(email, password);
+          cancelZeroReset();
+          showToast("সফলভাবে লগইন হয়েছে!", "success");
+        } else {
+          pendingZeroResetOnLogin = false;
+          await createUserWithEmailAndPassword(auth, email, password);
+          cacheSessionCredentials(email, password);
+          showToast("নতুন অ্যাকাউন্ট তৈরি হয়েছে!", "success");
+        }
+      } catch (err) {
+        pendingZeroResetOnLogin = false;
+        console.error("Auth error:", err);
+        let msg = "লগইন ব্যর্থ হয়েছে। ইমেইল ও পাসওয়ার্ড চেক করুন।";
+        if (err.code === "auth/email-already-in-use") msg = "এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে। লগইন করুন।";
+        if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") msg = "ইমেইল বা পাসওয়ার্ড ভুল হয়েছে।";
+        if (err.code === "auth/user-not-found") msg = "এই ইমেইলে কোনো অ্যাকাউন্ট পাওয়া যায়নি।";
+        if (err.code === "auth/weak-password") msg = "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।";
+        showToast(msg, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = authMode === "login" ? "<span>লগইন করুন</span>" : "<span>নতুন অ্যাকাউন্ট তৈরি করুন</span>";
+      }
+    };
+
+    window.handleLogout = async function() {
+      const ok = await askConfirm("লগআউট করবেন?", "আপনি কি অ্যাকাউন্ট থেকে লগআউট করতে চান?");
+      if (!ok) return;
+      try {
+        sessionStorage.removeItem(QR_CRED_SESSION_KEY);
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        await signOut(auth);
+        showToast("লগআউট সম্পন্ন হয়েছে।", "info");
+      } catch (err) {
+        showToast("লগআউট করতে সমস্যা হয়েছে।", "error");
+      }
+    };
+
+    /* ==================== 6. LINK WITH DEVICE (QR CODE AUTO-LOGIN) ==================== */
+    function xorEncode(str) {
+      const bytes = new TextEncoder().encode(str);
+      const key = new TextEncoder().encode(QR_XOR_SECRET);
+      const out = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) {
+        out[i] = bytes[i] ^ key[i % key.length];
+      }
+      let bin = "";
+      out.forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function xorDecode(token) {
+      let b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const key = new TextEncoder().encode(QR_XOR_SECRET);
+      const out = new Uint8Array(bytes.length);
+      for (let i = 0; i < bytes.length; i++) {
+        out[i] = bytes[i] ^ key[i % key.length];
+      }
+      return new TextDecoder().decode(out);
+    }
+
+    window.openLinkDeviceModal = function() {
+      closeModal("modal-settings");
+      document.getElementById("modal-link-device").classList.remove("hidden");
+
+      const cached = readSessionCredentials();
+      const unlockForm = document.getElementById("qr-unlock-form");
+      const activeView = document.getElementById("qr-active-view");
+
+      if (cached && currentUser && cached.e.toLowerCase() === (currentUser.email || "").toLowerCase()) {
+        unlockForm.classList.add("hidden");
+        activeView.classList.remove("hidden");
+        generateLinkDeviceQr();
+      } else {
+        activeView.classList.add("hidden");
+        unlockForm.classList.remove("hidden");
+        document.getElementById("qr-unlock-password").value = "";
+      }
+    };
+
+    window.handleUnlockQrPassword = async function(e) {
+      e.preventDefault();
+      if (!currentUser || !currentUser.email) return;
+      const pw = document.getElementById("qr-unlock-password").value;
+      try {
+        await signInWithEmailAndPassword(auth, currentUser.email, pw);
+        cacheSessionCredentials(currentUser.email, pw);
+        document.getElementById("qr-unlock-form").classList.add("hidden");
+        document.getElementById("qr-active-view").classList.remove("hidden");
+        generateLinkDeviceQr();
+      } catch (err) {
+        showToast("পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।", "error");
+      }
+    };
+
+    window.generateLinkDeviceQr = function() {
+      const cached = readSessionCredentials();
+      if (!cached) {
+        openLinkDeviceModal();
+        return;
+      }
+
+      const exp = Date.now() + QR_TTL_MS;
+      const payload = JSON.stringify({ e: cached.e, p: cached.p, exp });
+      const token = xorEncode(payload);
+      const baseUrl = window.location.href.split("#")[0].split("?")[0];
+      currentPairingUrl = `${baseUrl}#qrlogin=${token}`;
+
+      const container = document.getElementById("qr-code-container");
+      const expiredOverlay = document.getElementById("qr-expired-overlay");
+      expiredOverlay.classList.add("hidden");
+      container.innerHTML = "";
+
+      try {
+        new QRCode(container, {
+          text: currentPairingUrl,
+          width: 210,
+          height: 210,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch (err) {
+        container.innerHTML = `<p class="text-xs text-red-600 font-bold">QR লোড করা যায়নি। লিংক কপি করে ব্যবহার করুন।</p>`;
+      }
+
+      if (qrCountdownTimer) clearInterval(qrCountdownTimer);
+      const updateTimer = () => {
+        const remMs = exp - Date.now();
+        const countdownEl = document.getElementById("qr-countdown-text");
+        if (remMs <= 0) {
+          clearInterval(qrCountdownTimer);
+          qrCountdownTimer = null;
+          if (countdownEl) countdownEl.textContent = "00:00";
+          expiredOverlay.classList.remove("hidden");
+          return;
+        }
+        const totalSec = Math.ceil(remMs / 1000);
+        const mm = String(Math.floor(totalSec / 60)).padStart(2, "0");
+        const ss = String(totalSec % 60).padStart(2, "0");
+        if (countdownEl) countdownEl.textContent = `${mm}:${ss}`;
+      };
+      updateTimer();
+      qrCountdownTimer = setInterval(updateTimer, 1000);
+    };
+
+    window.copyQrPairingLink = function() {
+      if (!currentPairingUrl) return;
+      const temp = document.createElement("textarea");
+      temp.value = currentPairingUrl;
+      temp.style.position = "fixed";
+      temp.style.opacity = "0";
+      document.body.appendChild(temp);
+      temp.focus();
+      temp.select();
+      try {
+        document.execCommand("copy");
+        showToast("পেয়ারিং লিংক কপি হয়েছে! অন্য ডিভাইসে পেস্ট করে লগইন করুন।", "success");
+      } catch (e) {
+        showToast("কপি করতে সমস্যা হয়েছে।", "error");
+      }
+      document.body.removeChild(temp);
+    };
+
+    async function processQrLoginString(rawText) {
+      if (!rawText) return;
+      let token = String(rawText).trim();
+      const marker = "#qrlogin=";
+      if (token.includes(marker)) {
+        token = token.split(marker)[1].trim();
+      }
+      if (!token) {
+        showToast("বৈধ QR কোড বা লিংক নয়।", "error");
+        return;
+      }
+
+      try {
+        const decoded = JSON.parse(xorDecode(token));
+        if (!decoded || !decoded.e || !decoded.p || !decoded.exp) {
+          showToast("অবৈধ QR কোড। নতুন QR তৈরি করে চেষ্টা করুন।", "error");
+          return;
+        }
+        if (Date.now() > decoded.exp) {
+          showToast("এই QR কোডটির ২ মিনিটের মেয়াদ শেষ হয়ে গেছে। নতুন QR তৈরি করুন।", "warning");
+          return;
+        }
+
+        // QR auto-login NEVER triggers zero-reset
+        pendingZeroResetOnLogin = false;
+        cancelZeroReset();
+        await stopQrScanner();
+        closeModal("modal-qr-scanner");
+
+        showToast("QR যাচাই সম্পন্ন! অটো-লগইন হচ্ছে...", "info");
+        await signInWithEmailAndPassword(auth, decoded.e, decoded.p);
+        cacheSessionCredentials(decoded.e, decoded.p);
+        showToast("QR স্ক্যানে সফলভাবে লগইন ও সিঙ্ক হয়েছে!", "success");
+      } catch (err) {
+        console.error("QR Login error:", err);
+        showToast("QR লগইন ব্যর্থ হয়েছে। নতুন QR স্ক্যান করুন।", "error");
+      }
+    }
+
+    async function stopQrScanner() {
+      if (html5QrScanner && isScannerRunning) {
+        try {
+          await html5QrScanner.stop();
+          await html5QrScanner.clear();
+        } catch (e) {}
+        isScannerRunning = false;
+      }
+    }
+
+    window.openQrScannerModal = async function() {
+      document.getElementById("modal-qr-scanner").classList.remove("hidden");
+      document.getElementById("qr-paste-input").value = "";
+      const statusEl = document.getElementById("qr-scanner-status");
+      statusEl.textContent = "ক্যামেরা চালু হচ্ছে...";
+
+      try {
+        if (typeof Html5Qrcode === "undefined") {
+          statusEl.textContent = "ক্যামেরা লাইব্রেরি লোড হয়নি। নিচে লিংক পেস্ট করে লগইন করুন।";
+          return;
+        }
+        await stopQrScanner();
+        html5QrScanner = new Html5Qrcode("qr-reader");
+        await html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 210, height: 210 } },
+          (decodedText) => {
+            processQrLoginString(decodedText);
+          },
+          () => {}
+        );
+        isScannerRunning = true;
+        statusEl.textContent = "প্রাইমারি ডিভাইসের QR কোডের দিকে ক্যামেরা ধরুন...";
+      } catch (err) {
+        statusEl.textContent = "ক্যামেরা পারমিশন পাওয়া যায়নি। নিচে কপি করা লিংক পেস্ট করে লগইন করুন।";
+      }
+    };
+
+    window.handlePasteQrLogin = function(e) {
+      e.preventDefault();
+      const val = document.getElementById("qr-paste-input").value.trim();
+      processQrLoginString(val);
+    };
+
+    async function checkUrlHashForQrLogin() {
+      const hash = window.location.hash || "";
+      if (hash.startsWith("#qrlogin=")) {
+        const token = hash.slice("#qrlogin=".length);
+        // Clean hash immediately from address bar for privacy
+        try {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        } catch (e) {}
+        await processQrLoginString(token);
+      }
+    }
+
+    /* ==================== 7. FIRESTORE REAL-TIME SYNC ==================== */
+    async function attachFirestoreListener(user) {
+      const ref = doc(db, COLLECTION_NAME, user.uid);
+
+      // Handle 3-Step DANGER Zero Reset if armed on login
+      if (pendingZeroResetOnLogin) {
+        pendingZeroResetOnLogin = false;
+        try {
+          const existingSnap = await getDoc(ref);
+          const fresh = createEmptyState();
+          if (existingSnap.exists()) {
+            const oldState = normalizeState(existingSnap.data());
+            const preResetBackup = {
+              id: uid(),
+              date: getISTDateStr(),
+              label: `রিসেট সেফটি ব্যাকআপ (${getISTDateStr()})`,
+              type: "pre-reset",
+              createdAt: Date.now(),
+              data: getSnapshotDataOnly(oldState)
+            };
+            fresh.backups = [preResetBackup, ...(oldState.backups || []).slice(0, 5)];
+          }
+          await setDoc(ref, fresh);
+          syncPendingDailyLocalMirror(null);
+          showToast("জিরো রিসেট সম্পন্ন! আগের ডেটার সেফটি ব্যাকআপ সেটিংসে রাখা হয়েছে।", "warning");
+        } catch (err) {
+          console.error("Zero reset error:", err);
+          showToast("রিসেট করতে সমস্যা হয়েছে।", "error");
+        }
+      }
+
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      unsubscribeSnapshot = onSnapshot(
+        ref,
+        (snap) => {
+          if (snap.exists()) {
+            state = normalizeState(snap.data());
+            syncPendingDailyLocalMirror(state.pendingDaily);
+          } else {
+            state = createEmptyState();
+            const localPending = readPendingDailyLocalMirror();
+            if (localPending) state.pendingDaily = localPending;
+            setDoc(ref, state).catch(() => {});
+          }
+          setSyncStatus("synced");
+          renderAll();
+        },
+        (err) => {
+          console.error("Snapshot error:", err);
+          setSyncStatus("error");
+        }
+      );
+    }
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      const authScreen = document.getElementById("auth-screen");
+      const appScreen = document.getElementById("app-screen");
+
+      if (user) {
+        authScreen.classList.add("hidden");
+        appScreen.classList.remove("hidden");
+        document.getElementById("settings-user-email").textContent = user.email || user.uid;
+        document.getElementById("profit-date").value = getISTDateStr();
+        await attachFirestoreListener(user);
+      } else {
+        appScreen.classList.add("hidden");
+        authScreen.classList.remove("hidden");
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        state = createEmptyState();
+      }
+    });
+
+    /* ==================== 8. TAB NAVIGATION & TOP BALANCE EDIT ==================== */
+    window.switchTab = function(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-pane").forEach((p) => p.classList.add("hidden"));
+      const pane = document.getElementById(`pane-${tab}`);
+      if (pane) pane.classList.remove("hidden");
+
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.className = "tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap text-slate-600 hover:bg-slate-100";
+      });
+      const activeBtn = document.getElementById(`nav-${tab}`);
+      if (activeBtn) {
+        activeBtn.className = "tab-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap bg-blue-600 text-white shadow-sm";
+      }
+
+      if (tab === "profit") {
+        renderProfit7DayChart();
+      }
+    };
+
+    window.openEditBalanceModal = function() {
+      document.getElementById("edit-balance-input").value = round2(state.currentBalance);
+      document.getElementById("modal-edit-balance").classList.remove("hidden");
+      setTimeout(() => document.getElementById("edit-balance-input").focus(), 50);
+    };
+
+    window.handleSaveEditedBalance = async function(e) {
+      e.preventDefault();
+      state.currentBalance = round2(document.getElementById("edit-balance-input").value);
+      closeModal("modal-edit-balance");
+      renderAll();
+      await saveStateToCloud();
+      showToast("বর্তমান ব্যালেন্স আপডেট হয়েছে।", "success");
+    };
+
+    /* ==================== 9. TAB 1: DAILY PROFIT (2-STEP MORNING + NIGHT) & 7-DAY CHART ==================== */
+    function getPendingDailyStorageKey() {
+      return currentUser ? `${PENDING_DAILY_LOCAL_KEY}_${currentUser.uid}` : PENDING_DAILY_LOCAL_KEY;
+    }
+
+    function syncPendingDailyLocalMirror(pendingObj) {
+      try {
+        const key = getPendingDailyStorageKey();
+        if (pendingObj) localStorage.setItem(key, JSON.stringify(pendingObj));
+        else localStorage.removeItem(key);
+      } catch (e) {}
+    }
+
+    function readPendingDailyLocalMirror() {
+      try {
+        const raw = localStorage.getItem(getPendingDailyStorageKey());
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && !Number.isNaN(Number(parsed.start))) {
+          return { date: String(parsed.date || getISTDateStr()), start: round2(parsed.start) };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function renderPendingMorningBanner() {
+      const banner = document.getElementById("pending-daily-banner");
+      const textEl = document.getElementById("pending-daily-text");
+      const openInput = document.getElementById("profit-open");
+      const dateInput = document.getElementById("profit-date");
+
+      if (state.pendingDaily && !Number.isNaN(Number(state.pendingDaily.start))) {
+        const amtStr = formatINR(state.pendingDaily.start);
+        textEl.textContent = ` শুরুর টাকা ${amtStr} সেভ আছে — রাত্রে শেষের টাকা অ্যাড করুন এবং লাভ/ক্ষতি সেভ করুন`;
+        banner.classList.remove("hidden");
+
+        if (document.activeElement !== openInput) {
+          openInput.value = state.pendingDaily.start;
+        }
+        if (document.activeElement !== dateInput && state.pendingDaily.date) {
+          dateInput.value = state.pendingDaily.date;
+        }
+      } else {
+        banner.classList.add("hidden");
+      }
+      previewDailyProfit();
+    }
+
+    window.handleSaveMorningCapital = async function() {
+      const rawOpen = document.getElementById("profit-open").value;
+      if (rawOpen === "" || Number.isNaN(Number(rawOpen)) || Number(rawOpen) < 0) {
+        showToast("অনুগ্রহ করে দিনের শুরুর টাকা লিখুন।", "warning");
+        document.getElementById("profit-open").focus();
+        return;
+      }
+      const start = round2(rawOpen);
+      const date = document.getElementById("profit-date").value || getISTDateStr();
+
+      state.pendingDaily = { date, start };
+      syncPendingDailyLocalMirror(state.pendingDaily);
+      renderPendingMorningBanner();
+      await saveStateToCloud();
+      showToast(`দিনের শুরুর টাকা ${formatINR(start)} সেভ হয়েছে।`, "success");
+    };
+
+    window.focusEditMorningCapital = function() {
+      const openInput = document.getElementById("profit-open");
+      openInput.focus();
+      openInput.select();
+    };
+
+    window.clearPendingMorningCapital = async function() {
+      const ok = await askConfirm("সেভ করা শুরুর টাকা মুছবেন?", "সেভ করা দিনের শুরুর টাকাটি সরাতে চান?");
+      if (!ok) return;
+      state.pendingDaily = null;
+      syncPendingDailyLocalMirror(null);
+      document.getElementById("profit-open").value = "";
+      document.getElementById("profit-close").value = "";
+      renderPendingMorningBanner();
+      await saveStateToCloud();
+      showToast("সেভ করা শুরুর টাকা মুছে ফেলা হয়েছে।", "info");
+    };
+
+    window.previewDailyProfit = function() {
+      const rawOpen = document.getElementById("profit-open").value;
+      const rawClose = document.getElementById("profit-close").value;
+      const el = document.getElementById("profit-preview-val");
+
+      if (rawOpen === "" || rawClose === "") {
+        el.textContent = rawOpen !== "" ? "রাতের শেষের টাকা লিখুন" : "₹0";
+        el.className = "font-num text-xs sm:text-sm font-bold text-slate-500";
+        return;
+      }
+
+      const openVal = Number(rawOpen) || 0;
+      const closeVal = Number(rawClose) || 0;
+      const diff = round2(closeVal - openVal);
+
+      if (diff > 0) {
+        el.textContent = `লাভ: +${formatINR(diff)}`;
+        el.className = "font-num text-sm font-extrabold text-emerald-600";
+      } else if (diff < 0) {
+        el.textContent = `ক্ষতি: ${formatINR(diff)}`;
+        el.className = "font-num text-sm font-extrabold text-red-600";
+      } else {
+        el.textContent = "সমান: ₹0";
+        el.className = "font-num text-sm font-extrabold text-slate-700";
+      }
+    };
+
+    window.handleAddDailyProfit = async function(e) {
+      e.preventDefault();
+      const date = document.getElementById("profit-date").value || getISTDateStr();
+      const open = round2(document.getElementById("profit-open").value);
+      const close = round2(document.getElementById("profit-close").value);
+      const profit = round2(close - open);
+      const note = document.getElementById("profit-note").value.trim();
+
+      state.dailyProfits.unshift({
+        id: uid(),
+        date,
+        open,
+        close,
+        profit,
+        note,
+        createdAt: Date.now()
+      });
+
+      // Automatically clear pending morning capital once night closing is saved
+      state.pendingDaily = null;
+      syncPendingDailyLocalMirror(null);
+
+      document.getElementById("profit-open").value = "";
+      document.getElementById("profit-close").value = "";
+      document.getElementById("profit-note").value = "";
+      document.getElementById("profit-date").value = getISTDateStr();
+      renderPendingMorningBanner();
+
+      renderAll();
+      await saveStateToCloud();
+      showToast(profit >= 0 ? `দৈনিক লাভ (+${formatINR(profit)}) সেভ হয়েছে।` : `দৈনিক ক্ষতি (${formatINR(profit)}) সেভ হয়েছে।`, "success");
+    };
+
+    window.deleteDailyProfit = async function(id) {
+      const ok = await askConfirm("এন্ট্রি ডিলিট করবেন?", "এই দৈনিক লাভের এন্ট্রিটি মুছে ফেলতে চান?");
+      if (!ok) return;
+      state.dailyProfits = state.dailyProfits.filter((x) => x.id !== id);
+      renderAll();
+      await saveStateToCloud();
+      showToast("এন্ট্রি ডিলিট হয়েছে।", "info");
+    };
+
+    function renderProfit7DayChart() {
+      const canvas = document.getElementById("profit-7day-canvas");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      const labels = [];
+      const values = [];
+      const bgColors = [];
+
+      const todayIST = getISTDateObj();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(todayIST.getTime() - i * 86400000);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        const dStr = `${y}-${m}-${day}`;
+        labels.push(`${day}/${m}`);
+
+        const sum = state.dailyProfits
+          .filter((p) => p.date === dStr)
+          .reduce((acc, p) => acc + round2(p.profit), 0);
+        values.push(round2(sum));
+        bgColors.push(sum >= 0 ? "#10b981" : "#ef4444");
+      }
+
+      if (profitChartInstance) {
+        profitChartInstance.destroy();
+      }
+      profitChartInstance = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "লাভ / ক্ষতি (₹)",
+              data: values,
+              backgroundColor: bgColors,
+              borderRadius: 8,
+              maxBarThickness: 36
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.raw >= 0 ? "লাভ" : "ক্ষতি"}: ${formatINR(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            y: {
+              grid: { color: "#e2e8f0" },
+              ticks: {
+                callback: (v) => "₹" + v
+              }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    function renderDailyProfits() {
+      renderPendingMorningBanner();
+      renderProfit7DayChart();
+
+      const listEl = document.getElementById("profit-list");
+      if (!state.dailyProfits.length) {
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">কোনো দৈনিক লাভের হিসাব নেই। উপরে শুরুর ও শেষের টাকা দিয়ে শুরু করুন।</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.dailyProfits
+        .map((item) => {
+          const isProfit = round2(item.profit) >= 0;
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-50 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-bold font-num text-slate-800">${escapeHtml(item.date)}</span>
+                  <span class="text-[11px] font-num text-slate-500">শুরু: ${formatINR(item.open)} → শেষ: ${formatINR(item.close)}</span>
+                </div>
+                ${item.note ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">${escapeHtml(item.note)}</p>` : ""}
+              </div>
+              <div class="flex items-center gap-2.5 flex-shrink-0">
+                <span class="font-num font-extrabold text-sm ${isProfit ? "text-emerald-600" : "text-red-600"}">
+                  ${isProfit ? "+" : ""}${formatINR(item.profit)}
+                </span>
+                <button onclick="deleteDailyProfit('${item.id}')" title="ডিলিট"
+                  class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs flex items-center justify-center transition">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    /* ==================== 10. AUTO-MERGE ACCOUNT HELPER & REMINDERS ==================== */
+    function findOrCreateAccount(list, name, phone) {
+      const norm = normalizeName(name);
+      let acc = list.find((a) => normalizeName(a.name) === norm);
+      if (acc) {
+        if (phone && !acc.phone) acc.phone = phone;
+        return acc;
+      }
+      acc = {
+        id: uid(),
+        name: name.trim().replace(/\s+/g, " "),
+        phone: (phone || "").trim(),
+        balance: 0,
+        dueStartDate: "",
+        transactions: []
+      };
+      list.unshift(acc);
+      return acc;
+    }
+
+    function recomputeAccountDueDate(acc) {
+      if (round2(acc.balance) <= 0) {
+        acc.balance = 0;
+        acc.dueStartDate = "";
+      } else if (!acc.dueStartDate) {
+        acc.dueStartDate = getISTDateStr();
+      }
+    }
+
+    function buildReminderMessage(acc, typeLabel, isWhatsApp = true) {
+      const amt = formatINR(acc.balance);
+      if (isWhatsApp) {
+        return `নমস্কার প্রিয় *${acc.name}*, 🙏\n\n*${SHOP_NAME}*-এর পক্ষ থেকে বিনীতভাবে জানানো হচ্ছে যে, আপনার *${typeLabel}* বাবদ *${amt}* টাকা বাকি আছে। অনুগ্রহ করে আপনার সুবিধামতো দ্রুত টাকাটি পরিশোধ করলে খুবই উপকৃত হব।\n\n💳 *পেমেন্ট করার মাধ্যম:*\n• *অনলাইন UPI (PhonePe / Google Pay / Paytm / যেকোনো UPI):* ${SHOP_UPI}\n• *অথবা সরাসরি নগদে জমা দিতে পারেন।*\n\n_(ইতিমধ্যে পরিশোধ করে থাকলে অনুগ্রহ করে এই মেসেজটি উপেক্ষা করুন।)_\n\nধন্যবাদান্তে,\n*${SHOP_NAME}* ⭐`;
+      }
+      return `নমস্কার প্রিয় ${acc.name},\n\n${SHOP_NAME}-এর পক্ষ থেকে বিনীতভাবে জানানো হচ্ছে যে, আপনার ${typeLabel} বাবদ ${amt} টাকা বাকি আছে। অনুগ্রহ করে আপনার সুবিধামতো দ্রুত টাকাটি পরিশোধ করলে খুবই উপকৃত হব।\n\nপেমেন্ট করার মাধ্যম:\n• অনলাইন UPI (PhonePe / Google Pay / Paytm / যেকোনো UPI): ${SHOP_UPI}\n• অথবা সরাসরি নগদে জমা দিতে পারেন।\n\n(ইতিমধ্যে পরিশোধ করে থাকলে অনুগ্রহ করে এই মেসেজটি উপেক্ষা করুন।)\n\nধন্যবাদান্তে,\n${SHOP_NAME}`;
+    }
+
+    window.sendWhatsAppReminder = function(type, id) {
+      const list = type === "work" ? state.workDues : state.loansGiven;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+      const cleanPhone = String(acc.phone || "").replace(/\D/g, "");
+      if (!cleanPhone) {
+        showToast("প্রথমে নামের পাশের ✏️ আইকনে ক্লিক করে ফোন নম্বর যোগ করুন।", "warning");
+        openEditPhoneModal(type, id);
+        return;
+      }
+      const phoneWithCode = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+      const msg = buildReminderMessage(acc, type === "work" ? "কাজের" : "ধারের", true);
+      window.open(`https://wa.me/${phoneWithCode}?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    window.sendSmsReminder = function(type, id) {
+      const list = type === "work" ? state.workDues : state.loansGiven;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+      const cleanPhone = String(acc.phone || "").replace(/\D/g, "");
+      if (!cleanPhone) {
+        showToast("প্রথমে নামের পাশের ✏️ আইকনে ক্লিক করে ফোন নম্বর যোগ করুন।", "warning");
+        openEditPhoneModal(type, id);
+        return;
+      }
+      const msg = buildReminderMessage(acc, type === "work" ? "কাজের" : "ধারের", false);
+      window.location.href = `sms:${cleanPhone}?body=${encodeURIComponent(msg)}`;
+    };
+
+    window.openEditPhoneModal = function(type, id) {
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+      document.getElementById("edit-phone-type").value = type;
+      document.getElementById("edit-phone-id").value = id;
+      document.getElementById("edit-phone-name").textContent = `নাম: ${acc.name}`;
+      document.getElementById("edit-phone-input").value = acc.phone || "";
+      document.getElementById("modal-edit-phone").classList.remove("hidden");
+      setTimeout(() => document.getElementById("edit-phone-input").focus(), 50);
+    };
+
+    window.handleSavePhone = async function(e) {
+      e.preventDefault();
+      const type = document.getElementById("edit-phone-type").value;
+      const id = document.getElementById("edit-phone-id").value;
+      const phone = document.getElementById("edit-phone-input").value.trim();
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+      acc.phone = phone;
+      closeModal("modal-edit-phone");
+      renderAll();
+      await saveStateToCloud();
+      showToast("ফোন নম্বর আপডেট হয়েছে।", "success");
+    };
+
+    /* Quick Add More Due / Loan / Payable directly from Account Card */
+    window.openQuickAddModal = function(type, id) {
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+
+      document.getElementById("quick-add-type").value = type;
+      document.getElementById("quick-add-id").value = id;
+      document.getElementById("quick-add-amount").value = "";
+      document.getElementById("quick-add-paid").value = "0";
+      document.getElementById("quick-add-work-desc").value = "";
+      document.getElementById("quick-add-note").value = "";
+
+      const workFields = document.getElementById("quick-add-work-fields");
+      const paidWrap = document.getElementById("quick-add-paid-wrap");
+      const noteWrap = document.getElementById("quick-add-note-wrap");
+      const workDescInput = document.getElementById("quick-add-work-desc");
+      const submitBtn = document.getElementById("quick-add-submit-btn");
+
+      if (type === "work") {
+        document.getElementById("quick-add-title").textContent = "🧾 আরও কাজের পাওনা যোগ";
+        document.getElementById("quick-add-sub").textContent = `${acc.name} — বর্তমান বাকি: ${formatINR(acc.balance)}`;
+        document.getElementById("quick-add-amount-label").textContent = "মোট কাজের টাকা (₹) *";
+        workFields.classList.remove("hidden");
+        paidWrap.classList.remove("hidden");
+        noteWrap.classList.add("hidden");
+        workDescInput.required = true;
+        submitBtn.className = "px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs";
+        submitBtn.textContent = "+ পাওনা যোগ করুন";
+      } else if (type === "loan") {
+        document.getElementById("quick-add-title").textContent = "🤝 আরও ধার দিন (-Debit)";
+        document.getElementById("quick-add-sub").textContent = `${acc.name} — বর্তমান ধার বাকি: ${formatINR(acc.balance)}`;
+        document.getElementById("quick-add-amount-label").textContent = "নতুন ধারের পরিমাণ (₹) *";
+        workFields.classList.add("hidden");
+        paidWrap.classList.add("hidden");
+        noteWrap.classList.remove("hidden");
+        workDescInput.required = false;
+        submitBtn.className = "px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs";
+        submitBtn.textContent = "+ ধার যোগ করুন";
+      } else {
+        document.getElementById("quick-add-title").textContent = "💸 আরও টাকা নিন (+Credit)";
+        document.getElementById("quick-add-sub").textContent = `${acc.name} — বর্তমান দিতে বাকি: ${formatINR(acc.balance)}`;
+        document.getElementById("quick-add-amount-label").textContent = "নতুন নেওয়া টাকা (₹) *";
+        workFields.classList.add("hidden");
+        paidWrap.classList.add("hidden");
+        noteWrap.classList.remove("hidden");
+        workDescInput.required = false;
+        submitBtn.className = "px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs";
+        submitBtn.textContent = "+ যোগ করুন";
+      }
+
+      document.getElementById("modal-quick-add").classList.remove("hidden");
+      setTimeout(() => {
+        if (type === "work") workDescInput.focus();
+        else document.getElementById("quick-add-amount").focus();
+      }, 50);
+    };
+
+    window.setQuickWorkDesc = function(label) {
+      document.getElementById("quick-add-work-desc").value = label;
+      document.getElementById("quick-add-amount").focus();
+    };
+
+    window.setQuickWorkFullPaid = function() {
+      const total = Number(document.getElementById("quick-add-amount").value) || 0;
+      document.getElementById("quick-add-paid").value = total;
+    };
+
+    window.handleConfirmQuickAdd = async function(e) {
+      e.preventDefault();
+      const type = document.getElementById("quick-add-type").value;
+      const id = document.getElementById("quick-add-id").value;
+      const amount = round2(document.getElementById("quick-add-amount").value);
+      const method = document.getElementById("quick-add-method").value;
+      const today = getISTDateStr();
+
+      if (amount <= 0) return;
+
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+
+      const wasZero = round2(acc.balance) === 0;
+
+      if (type === "work") {
+        const desc = document.getElementById("quick-add-work-desc").value.trim() || "কাজের বাকি";
+        const paid = Math.min(amount, Math.max(0, round2(document.getElementById("quick-add-paid").value)));
+        const due = round2(amount - paid);
+
+        if (due > 0) {
+          if (wasZero) acc.dueStartDate = today;
+          acc.balance = round2(acc.balance + due);
+        }
+        if (paid > 0) {
+          state.currentBalance = round2(state.currentBalance + paid);
+        }
+
+        acc.transactions.unshift({
+          id: uid(),
+          kind: "work",
+          total: amount,
+          paid,
+          due,
+          amount,
+          method: paid > 0 ? method : "বাকি",
+          note: desc,
+          date: today,
+          balanceEffect: paid,
+          createdAt: Date.now()
+        });
+        state.workDues = [acc, ...state.workDues.filter((a) => a.id !== acc.id)];
+        showToast(`${acc.name}-এর নামে ${formatINR(due)} পাওনা যোগ হয়েছে।`, "success");
+      } else if (type === "loan") {
+        const note = document.getElementById("quick-add-note").value.trim() || "ধার দেওয়া হয়েছে";
+        if (wasZero) acc.dueStartDate = today;
+        acc.balance = round2(acc.balance + amount);
+        state.currentBalance = round2(state.currentBalance - amount);
+
+        acc.transactions.unshift({
+          id: uid(),
+          kind: "give",
+          amount,
+          method,
+          note,
+          date: today,
+          balanceEffect: -amount,
+          createdAt: Date.now()
+        });
+        state.loansGiven = [acc, ...state.loansGiven.filter((a) => a.id !== acc.id)];
+        showToast(`${acc.name}-কে আরও ${formatINR(amount)} ধার দেওয়া হয়েছে (-Debit)।`, "success");
+      } else {
+        const note = document.getElementById("quick-add-note").value.trim() || "টাকা নেওয়া হয়েছে";
+        if (wasZero) acc.dueStartDate = today;
+        acc.balance = round2(acc.balance + amount);
+        state.currentBalance = round2(state.currentBalance + amount);
+
+        acc.transactions.unshift({
+          id: uid(),
+          kind: "take",
+          amount,
+          method,
+          note,
+          date: today,
+          balanceEffect: +amount,
+          createdAt: Date.now()
+        });
+        state.payables = [acc, ...state.payables.filter((a) => a.id !== acc.id)];
+        showToast(`${acc.name} থেকে আরও ${formatINR(amount)} নেওয়া হয়েছে (+Credit)।`, "success");
+      }
+
+      closeModal("modal-quick-add");
+      renderAll();
+      await saveStateToCloud();
+    };
+
+    window.toggleAccountHistory = function(type, id) {
+      const key = `${type}_${id}`;
+      const panel = document.getElementById(`history-${type}-${id}`);
+      const arrow = document.getElementById(`arrow-${type}-${id}`);
+      if (!panel) return;
+
+      if (expandedHistoryIds.has(key)) {
+        expandedHistoryIds.delete(key);
+        panel.classList.add("hidden");
+        if (arrow) arrow.classList.remove("rotate-180");
+      } else {
+        expandedHistoryIds.add(key);
+        panel.classList.remove("hidden");
+        if (arrow) arrow.classList.add("rotate-180");
+      }
+    };
+
+    /* ==================== 11. TAB 2: কাজের বাকি ==================== */
+    window.selectQuickWork = function(label) {
+      document.getElementById("work-desc").value = label;
+      document.getElementById("work-total").focus();
+    };
+
+    window.setWorkFullPaid = function() {
+      const total = Number(document.getElementById("work-total").value) || 0;
+      document.getElementById("work-paid").value = total;
+      syncWorkPaidPreview();
+    };
+
+    window.syncWorkPaidPreview = function() {
+      const total = Number(document.getElementById("work-total").value) || 0;
+      const paid = Number(document.getElementById("work-paid").value) || 0;
+      const due = Math.max(0, round2(total - paid));
+      document.getElementById("work-due-preview").textContent = formatINR(due);
+    };
+
+    window.handleAddWorkDue = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById("work-name").value.trim();
+      const phone = document.getElementById("work-phone").value.trim();
+      const desc = document.getElementById("work-desc").value.trim();
+      const total = round2(document.getElementById("work-total").value);
+      const paid = Math.min(total, Math.max(0, round2(document.getElementById("work-paid").value)));
+      const due = round2(total - paid);
+      const method = document.getElementById("work-method").value;
+      const today = getISTDateStr();
+
+      const acc = findOrCreateAccount(state.workDues, name, phone);
+      const wasZero = round2(acc.balance) === 0;
+
+      // Keeping due does NOT reduce balance; immediate paid adds +Credit
+      if (due > 0) {
+        if (wasZero) acc.dueStartDate = today;
+        acc.balance = round2(acc.balance + due);
+      }
+      if (paid > 0) {
+        state.currentBalance = round2(state.currentBalance + paid);
+      }
+
+      acc.transactions.unshift({
+        id: uid(),
+        kind: "work",
+        total,
+        paid,
+        due,
+        amount: total,
+        method: paid > 0 ? method : "বাকি",
+        note: desc,
+        date: today,
+        balanceEffect: paid, // +Credit for immediate payment only
+        createdAt: Date.now()
+      });
+
+      // Move updated account to top
+      state.workDues = [acc, ...state.workDues.filter((a) => a.id !== acc.id)];
+
+      document.getElementById("work-name").value = "";
+      document.getElementById("work-phone").value = "";
+      document.getElementById("work-desc").value = "";
+      document.getElementById("work-total").value = "";
+      document.getElementById("work-paid").value = "0";
+      syncWorkPaidPreview();
+
+      renderAll();
+      await saveStateToCloud();
+      showToast(
+        paid > 0
+          ? `কাজের এন্ট্রি সেভ হয়েছে (+${formatINR(paid)} ব্যালেন্সে যোগ হয়েছে)।`
+          : `কাজের বাকি (${formatINR(due)}) সেভ হয়েছে।`,
+        "success"
+      );
+    };
+
+    /* ==================== 12. TAB 3: ধার পাবো ==================== */
+    window.handleAddLoan = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById("loan-name").value.trim();
+      const phone = document.getElementById("loan-phone").value.trim();
+      const amount = round2(document.getElementById("loan-amount").value);
+      const method = document.getElementById("loan-method").value;
+      const note = document.getElementById("loan-note").value.trim() || "ধার দেওয়া হয়েছে";
+      const today = getISTDateStr();
+
+      const acc = findOrCreateAccount(state.loansGiven, name, phone);
+      const wasZero = round2(acc.balance) === 0;
+      if (wasZero) acc.dueStartDate = today;
+
+      acc.balance = round2(acc.balance + amount);
+      state.currentBalance = round2(state.currentBalance - amount); // -Debit
+
+      acc.transactions.unshift({
+        id: uid(),
+        kind: "give",
+        amount,
+        method,
+        note,
+        date: today,
+        balanceEffect: -amount,
+        createdAt: Date.now()
+      });
+
+      state.loansGiven = [acc, ...state.loansGiven.filter((a) => a.id !== acc.id)];
+
+      document.getElementById("loan-name").value = "";
+      document.getElementById("loan-phone").value = "";
+      document.getElementById("loan-amount").value = "";
+      document.getElementById("loan-note").value = "";
+
+      renderAll();
+      await saveStateToCloud();
+      showToast(`${acc.name}-কে ${formatINR(amount)} ধার দেওয়া হয়েছে (-Debit)।`, "success");
+    };
+
+    /* ==================== 13. TAB 4: দেবো ==================== */
+    window.handleAddPayable = async function(e) {
+      e.preventDefault();
+      const name = document.getElementById("payable-name").value.trim();
+      const phone = document.getElementById("payable-phone").value.trim();
+      const amount = round2(document.getElementById("payable-amount").value);
+      const method = document.getElementById("payable-method").value;
+      const note = document.getElementById("payable-note").value.trim() || "টাকা নেওয়া হয়েছে";
+      const today = getISTDateStr();
+
+      const acc = findOrCreateAccount(state.payables, name, phone);
+      const wasZero = round2(acc.balance) === 0;
+      if (wasZero) acc.dueStartDate = today;
+
+      acc.balance = round2(acc.balance + amount);
+      state.currentBalance = round2(state.currentBalance + amount); // +Credit
+
+      acc.transactions.unshift({
+        id: uid(),
+        kind: "take",
+        amount,
+        method,
+        note,
+        date: today,
+        balanceEffect: +amount,
+        createdAt: Date.now()
+      });
+
+      state.payables = [acc, ...state.payables.filter((a) => a.id !== acc.id)];
+
+      document.getElementById("payable-name").value = "";
+      document.getElementById("payable-phone").value = "";
+      document.getElementById("payable-amount").value = "";
+      document.getElementById("payable-note").value = "";
+
+      renderAll();
+      await saveStateToCloud();
+      showToast(`${acc.name} থেকে ${formatINR(amount)} নেওয়া হয়েছে (+Credit)।`, "success");
+    };
+
+    /* ==================== 14. SETTLE / PAYMENT & DELETE WITH AUTO-REVERSE ==================== */
+    window.openSettleModal = function(type, id) {
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc || round2(acc.balance) <= 0) return;
+
+      currentSettleMax = round2(acc.balance);
+      document.getElementById("settle-type").value = type;
+      document.getElementById("settle-id").value = id;
+      document.getElementById("settle-amount").value = currentSettleMax;
+      document.getElementById("settle-note").value = "";
+
+      if (type === "work") {
+        document.getElementById("settle-modal-title").textContent = "🧾 কাজের বাকি জমা নিন (+Credit)";
+        document.getElementById("settle-modal-sub").textContent = `${acc.name} — বর্তমান বাকি: ${formatINR(acc.balance)}`;
+      } else if (type === "loan") {
+        document.getElementById("settle-modal-title").textContent = "🤝 ধার ফেরত নিন (+Credit)";
+        document.getElementById("settle-modal-sub").textContent = `${acc.name} — বর্তমান ধার বাকি: ${formatINR(acc.balance)}`;
+      } else {
+        document.getElementById("settle-modal-title").textContent = "💸 পাওনা শোধ করুন (-Debit)";
+        document.getElementById("settle-modal-sub").textContent = `${acc.name} — বর্তমান দিতে বাকি: ${formatINR(acc.balance)}`;
+      }
+
+      document.getElementById("modal-settle").classList.remove("hidden");
+    };
+
+    window.fillFullSettleAmount = function() {
+      document.getElementById("settle-amount").value = currentSettleMax;
+    };
+
+    window.handleConfirmSettle = async function(e) {
+      e.preventDefault();
+      const type = document.getElementById("settle-type").value;
+      const id = document.getElementById("settle-id").value;
+      const amount = round2(document.getElementById("settle-amount").value);
+      const method = document.getElementById("settle-method").value;
+      const note = document.getElementById("settle-note").value.trim();
+
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === id);
+      if (!acc) return;
+
+      if (amount <= 0) return;
+      const applied = Math.min(amount, round2(acc.balance));
+      acc.balance = round2(acc.balance - applied);
+      recomputeAccountDueDate(acc);
+
+      const effect = type === "payable" ? -applied : +applied; // Payable pay = -Debit; Work/Loan receive = +Credit
+      state.currentBalance = round2(state.currentBalance + effect);
+
+      acc.transactions.unshift({
+        id: uid(),
+        kind: "settle",
+        amount: applied,
+        method,
+        note: note || (type === "payable" ? "শোধ করা হয়েছে" : "জমা পাওয়া গেছে"),
+        date: getISTDateStr(),
+        balanceEffect: effect,
+        createdAt: Date.now()
+      });
+
+      closeModal("modal-settle");
+      renderAll();
+      await saveStateToCloud();
+      showToast(
+        type === "payable"
+          ? `${acc.name}-কে ${formatINR(applied)} শোধ হয়েছে (-Debit)।`
+          : `${acc.name} থেকে ${formatINR(applied)} জমা হয়েছে (+Credit)।`,
+        "success"
+      );
+    };
+
+    window.deleteAccountTransaction = async function(type, accId, txId) {
+      const ok = await askConfirm("এন্ট্রি ডিলিট করবেন?", "এই এন্ট্রিটি ডিলিট করলে বর্তমান ব্যালেন্স অটো রিভার্স হয়ে যাবে।");
+      if (!ok) return;
+
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const acc = list.find((a) => a.id === accId);
+      if (!acc) return;
+
+      const txIdx = acc.transactions.findIndex((t) => t.id === txId);
+      if (txIdx < 0) return;
+      const tx = acc.transactions[txIdx];
+
+      // Auto-reverse currentBalance
+      state.currentBalance = round2(state.currentBalance - round2(tx.balanceEffect || 0));
+
+      // Auto-reverse account balance
+      if (tx.kind === "work") {
+        acc.balance = Math.max(0, round2(acc.balance - round2(tx.due || 0)));
+      } else if (tx.kind === "give" || tx.kind === "take") {
+        acc.balance = Math.max(0, round2(acc.balance - round2(tx.amount || 0)));
+      } else if (tx.kind === "settle") {
+        acc.balance = round2(acc.balance + round2(tx.amount || 0));
+      }
+
+      acc.transactions.splice(txIdx, 1);
+      recomputeAccountDueDate(acc);
+
+      if (acc.transactions.length === 0 && round2(acc.balance) === 0) {
+        if (type === "work") state.workDues = state.workDues.filter((a) => a.id !== accId);
+        if (type === "loan") state.loansGiven = state.loansGiven.filter((a) => a.id !== accId);
+        if (type === "payable") state.payables = state.payables.filter((a) => a.id !== accId);
+      }
+
+      renderAll();
+      await saveStateToCloud();
+      showToast("এন্ট্রি ডিলিট ও ব্যালেন্স অটো রিভার্স হয়েছে।", "info");
+    };
+
+    /* ==================== 15. TAB 5: ক্যাপিটাল ও খরচ ==================== */
+    window.handleAddCapitalOrExpense = async function(e, type) {
+      e.preventDefault();
+      const isCap = type === "capital";
+      const amount = round2(document.getElementById(isCap ? "cap-amount" : "exp-amount").value);
+      const method = document.getElementById(isCap ? "cap-method" : "exp-method").value;
+      const note = document.getElementById(isCap ? "cap-note" : "exp-note").value.trim();
+
+      const effect = isCap ? +amount : -amount;
+      state.currentBalance = round2(state.currentBalance + effect);
+
+      state.capitalExpenses.unshift({
+        id: uid(),
+        type,
+        amount,
+        method,
+        note,
+        date: getISTDateStr(),
+        balanceEffect: effect,
+        createdAt: Date.now()
+      });
+
+      document.getElementById(isCap ? "cap-amount" : "exp-amount").value = "";
+      document.getElementById(isCap ? "cap-note" : "exp-note").value = "";
+
+      renderAll();
+      await saveStateToCloud();
+      showToast(
+        isCap ? `ক্যাপিটাল +${formatINR(amount)} যোগ হয়েছে।` : `সরাসরি খরচ -${formatINR(amount)} লেখা হয়েছে।`,
+        "success"
+      );
+    };
+
+    window.deleteCapitalExpense = async function(id) {
+      const ok = await askConfirm("এন্ট্রি ডিলিট করবেন?", "এটি ডিলিট করলে বর্তমান ব্যালেন্স অটো রিভার্স হয়ে যাবে।");
+      if (!ok) return;
+      const item = state.capitalExpenses.find((x) => x.id === id);
+      if (!item) return;
+
+      state.currentBalance = round2(state.currentBalance - round2(item.balanceEffect || 0));
+      state.capitalExpenses = state.capitalExpenses.filter((x) => x.id !== id);
+      renderAll();
+      await saveStateToCloud();
+      showToast("এন্ট্রি ডিলিট ও ব্যালেন্স অটো রিভার্স হয়েছে।", "info");
+    };
+
+    /* ==================== 16. RENDER ACCOUNT CARDS & ALL VIEWS ==================== */
+    function renderAccountList(type, containerId, searchId, filterId) {
+      const list = type === "work" ? state.workDues : type === "loan" ? state.loansGiven : state.payables;
+      const q = (document.getElementById(searchId)?.value || "").trim().toLowerCase();
+      const filter = document.getElementById(filterId)?.value || "due";
+      const container = document.getElementById(containerId);
+
+      // Update datalist for auto-merge suggestions
+      const dl = document.getElementById(`${type}-names-datalist`);
+      if (dl) {
+        dl.innerHTML = list.map((a) => `<option value="${escapeHtml(a.name)}"></option>`).join("");
+      }
+
+      const filtered = list.filter((acc) => {
+        const matchQ = !q || acc.name.toLowerCase().includes(q) || (acc.phone || "").toLowerCase().includes(q);
+        if (!matchQ) return false;
+        const bal = round2(acc.balance);
+        const days = bal > 0 ? daysBetween(acc.dueStartDate) : 0;
+        if (filter === "due") return bal > 0;
+        if (filter === "overdue") return bal > 0 && days >= 3;
+        return true;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200/80">কোনো তালিকা পাওয়া যায়নি।</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((acc) => {
+          const bal = round2(acc.balance);
+          const days = bal > 0 ? daysBetween(acc.dueStartDate) : 0;
+          const isOverdue = bal > 0 && days >= 3 && (type === "work" || type === "loan");
+          const balColor = type === "work" ? "text-amber-600" : type === "loan" ? "text-purple-600" : "text-rose-600";
+          const btnLabel = type === "payable" ? "💸 শোধ করুন" : "💵 জমা নিন";
+          const quickAddLabel = type === "payable" ? "+ আরও" : "+ পাওনা";
+          const quickAddStyle =
+            type === "work"
+              ? "bg-amber-50 hover:bg-amber-100 text-amber-700 border-amber-200"
+              : type === "loan"
+              ? "bg-purple-50 hover:bg-purple-100 text-purple-700 border-purple-200"
+              : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200";
+          const isExpanded = expandedHistoryIds.has(`${type}_${acc.id}`);
+
+          const txHtml = (acc.transactions || [])
+            .map((tx) => {
+              let badge = "";
+              if (tx.kind === "work") {
+                badge = `<span class="text-amber-700 font-semibold">কাজ ${formatINR(tx.total)}</span>${tx.paid > 0 ? ` <span class="text-emerald-600">(জমা ${formatINR(tx.paid)})</span>` : ""}`;
+              } else if (tx.kind === "give") {
+                badge = `<span class="text-purple-700 font-semibold">ধার -${formatINR(tx.amount)}</span>`;
+              } else if (tx.kind === "take") {
+                badge = `<span class="text-rose-700 font-semibold">নেওয়া +${formatINR(tx.amount)}</span>`;
+              } else if (tx.kind === "settle") {
+                badge = `<span class="text-emerald-700 font-semibold">${type === "payable" ? "শোধ" : "জমা"} ${formatINR(tx.amount)}</span>`;
+              } else {
+                badge = `<span class="text-slate-500">${escapeHtml(tx.note)}</span>`;
+              }
+              return `
+                <div class="flex items-center justify-between gap-2 text-[11px] py-1.5 border-t border-slate-100">
+                  <div class="min-w-0">
+                    <span class="font-num text-slate-400 mr-1.5">${escapeHtml(tx.date)}</span>
+                    ${badge}
+                    <span class="text-slate-500 ml-1">• ${escapeHtml(tx.method || "")}</span>
+                    ${tx.note && tx.kind !== "summary" ? `<span class="text-slate-400 ml-1">(${escapeHtml(tx.note)})</span>` : ""}
+                  </div>
+                  ${tx.kind !== "summary" ? `
+                    <button onclick="deleteAccountTransaction('${type}','${acc.id}','${tx.id}')" title="ডিলিট (অটো রিভার্স)"
+                      class="text-red-400 hover:text-red-600 px-1 flex-shrink-0">🗑️</button>
+                  ` : ""}
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <div class="bg-white rounded-2xl p-4 shadow-sm border ${isOverdue ? "border-red-300 ring-1 ring-red-100" : "border-slate-200/80"}">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(acc.name)}</h3>
+                    <button onclick="openQuickAddModal('${type}','${acc.id}')" title="আরও পাওনা যোগ করুন"
+                      class="px-2 py-0.5 rounded-lg border text-[11px] font-bold transition ${quickAddStyle}">
+                      ${quickAddLabel}
+                    </button>
+                    <button onclick="openEditPhoneModal('${type}','${acc.id}')" title="ফোন নম্বর এডিট করুন"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 text-[11px] font-num transition">
+                      <span>📞</span>
+                      <span>${acc.phone ? escapeHtml(acc.phone) : "নম্বর দিন"}</span>
+                      <span>✏️</span>
+                    </button>
+                    ${bal > 0 ? `
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isOverdue ? "bg-red-600 text-white" : "bg-amber-50 text-amber-700 border border-amber-200"}">
+                        ${days} দিন বাকি
+                      </span>
+                    ` : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">✓ শোধ হয়েছে</span>`}
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                  <div class="text-right">
+                    <div class="text-lg font-extrabold font-num ${bal > 0 ? balColor : "text-emerald-600"}">${formatINR(bal)}</div>
+                  </div>
+                  ${bal > 0 ? `
+                    <button onclick="openSettleModal('${type}','${acc.id}')"
+                      class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                      ${btnLabel}
+                    </button>
+                  ` : ""}
+                  ${(type === "work" || type === "loan") && bal > 0 ? `
+                    <button onclick="sendWhatsAppReminder('${type}','${acc.id}')" title="WhatsApp রিমাইন্ডার"
+                      class="px-2.5 py-2 rounded-xl bg-green-50 hover:bg-green-100 border border-green-200 text-green-700 font-bold text-xs transition">
+                      💬 WA
+                    </button>
+                    <button onclick="sendSmsReminder('${type}','${acc.id}')" title="নরমাল SMS রিমাইন্ডার"
+                      class="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition">
+                      ✉️ SMS
+                    </button>
+                  ` : ""}
+                  ${txHtml ? `
+                    <button onclick="toggleAccountHistory('${type}','${acc.id}')" aria-label="বিস্তারিত দেখুন"
+                      class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                      <svg id="arrow-${type}-${acc.id}" class="w-4 h-4 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                      </svg>
+                    </button>
+                  ` : ""}
+                </div>
+              </div>
+
+              ${txHtml ? `<div id="history-${type}-${acc.id}" class="${isExpanded ? "" : "hidden"} mt-3 pt-1">${txHtml}</div>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.renderWorkDues = () => renderAccountList("work", "work-list", "search-work", "filter-work");
+    window.renderLoans = () => renderAccountList("loan", "loan-list", "search-loan", "filter-loan");
+    window.renderPayables = () => renderAccountList("payable", "payable-list", "search-payable", "filter-payable");
+
+    function renderCapitalExpenses() {
+      const listEl = document.getElementById("capital-expense-list");
+      let sumCap = 0;
+      let sumExp = 0;
+      state.capitalExpenses.forEach((x) => {
+        if (x.type === "capital") sumCap += round2(x.amount);
+        else sumExp += round2(x.amount);
+      });
+      document.getElementById("sum-capital").textContent = formatINR(sumCap);
+      document.getElementById("sum-expense").textContent = formatINR(sumExp);
+
+      if (!state.capitalExpenses.length) {
+        listEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">কোনো ক্যাপিটাল বা খরচের এন্ট্রি নেই।</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.capitalExpenses
+        .map((x) => {
+          const isCap = x.type === "capital";
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/70">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCap ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}">
+                    ${isCap ? "ক্যাপিটাল" : "সরাসরি খরচ"}
+                  </span>
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(x.note)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-num mt-0.5">${escapeHtml(x.date)} • ${escapeHtml(x.method)}</div>
+              </div>
+              <div class="flex items-center gap-2.5 flex-shrink-0">
+                <span class="font-num font-extrabold text-sm ${isCap ? "text-emerald-600" : "text-red-600"}">
+                  ${isCap ? "+" : "-"}${formatINR(x.amount)}
+                </span>
+                <button onclick="deleteCapitalExpense('${x.id}')" title="ডিলিট (অটো রিভার্স)"
+                  class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs flex items-center justify-center transition">
+                  🗑️
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    let firstOverdueTab = "work";
+    window.jumpToOverdueTab = function() {
+      switchTab(firstOverdueTab);
+      if (firstOverdueTab === "work") {
+        document.getElementById("filter-work").value = "overdue";
+        renderWorkDues();
+      } else {
+        document.getElementById("filter-loan").value = "overdue";
+        renderLoans();
+      }
+    };
+
+    function renderSummaryCardsAndOverdue() {
+      document.getElementById("card-current-balance").textContent = formatINR2(state.currentBalance);
+
+      const totalProfit = state.dailyProfits.reduce((s, p) => s + round2(p.profit), 0);
+      const todayStr = getISTDateStr();
+      const todayProfit = state.dailyProfits.filter((p) => p.date === todayStr).reduce((s, p) => s + round2(p.profit), 0);
+      const profitEl = document.getElementById("card-total-profit");
+      profitEl.textContent = formatINR(totalProfit);
+      profitEl.className = `text-lg sm:text-xl font-extrabold font-num mt-1.5 ${totalProfit >= 0 ? "text-emerald-600" : "text-red-600"}`;
+      document.getElementById("card-today-profit").textContent = `আজ: ${formatINR(todayProfit)}`;
+
+      const workActive = state.workDues.filter((a) => round2(a.balance) > 0);
+      const workSum = workActive.reduce((s, a) => s + round2(a.balance), 0);
+      document.getElementById("card-work-due").textContent = formatINR(workSum);
+      document.getElementById("card-work-count").textContent = `${workActive.length} জন বাকি`;
+
+      const loanActive = state.loansGiven.filter((a) => round2(a.balance) > 0);
+      const loanSum = loanActive.reduce((s, a) => s + round2(a.balance), 0);
+      document.getElementById("card-loan-due").textContent = formatINR(loanSum);
+      document.getElementById("card-loan-count").textContent = `${loanActive.length} জন বাকি`;
+
+      const payActive = state.payables.filter((a) => round2(a.balance) > 0);
+      const paySum = payActive.reduce((s, a) => s + round2(a.balance), 0);
+      document.getElementById("card-payable-due").textContent = formatINR(paySum);
+      document.getElementById("card-payable-count").textContent = `${payActive.length} জন পাবে`;
+
+      // 3+ Days Overdue Alert Banner
+      const workOverdue = workActive.filter((a) => daysBetween(a.dueStartDate) >= 3);
+      const loanOverdue = loanActive.filter((a) => daysBetween(a.dueStartDate) >= 3);
+      const totalOverdue = workOverdue.length + loanOverdue.length;
+      const banner = document.getElementById("overdue-banner");
+
+      if (totalOverdue > 0) {
+        firstOverdueTab = workOverdue.length > 0 ? "work" : "loan";
+        document.getElementById("overdue-banner-text").textContent =
+          `${totalOverdue} জনের ৩+ দিন ধরে টাকা বাকি আছে (কাজের বাকি: ${workOverdue.length}, ধার পাবো: ${loanOverdue.length})।`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function renderAll() {
+      renderSummaryCardsAndOverdue();
+      renderDailyProfits();
+      renderWorkDues();
+      renderLoans();
+      renderPayables();
+      renderCapitalExpenses();
+      updateStorageUI();
+      renderBackupList();
+    }
+
+    /* ==================== 17. SETTINGS, BACKUPS, RESTORE & EXCEL (.xlsx) ==================== */
+    window.openSettingsModal = function() {
+      updateStorageUI();
+      renderBackupList();
+      document.getElementById("modal-settings").classList.remove("hidden");
+    };
+
+    function renderBackupList() {
+      const container = document.getElementById("backup-list");
+      if (!container) return;
+      if (!state.backups || !state.backups.length) {
+        container.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">এখনো কোনো ব্যাকআপ তৈরি হয়নি।</div>`;
+        return;
+      }
+
+      container.innerHTML = state.backups
+        .map((b) => {
+          const badge =
+            b.type === "pre-reset"
+              ? `<span class="px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-[10px] font-bold">রিসেট সেফটি</span>`
+              : b.type === "manual"
+              ? `<span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-bold">ম্যানুয়াল</span>`
+              : `<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold">অটো</span>`;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${badge}
+                  <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.label || b.date)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 font-num mt-0.5">ব্যালেন্স: ${formatINR(b.data?.currentBalance || 0)}</div>
+              </div>
+              <button onclick="restoreBackupById('${b.id}')"
+                class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] flex-shrink-0 transition">
+                ↺ রিস্টোর
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    window.createManualBackupNow = async function() {
+      state.backups.unshift({
+        id: uid(),
+        date: getISTDateStr(),
+        label: `ম্যানুয়াল ব্যাকআপ (${getISTDateStr()} ${getISTTimeStr()})`,
+        type: "manual",
+        createdAt: Date.now(),
+        data: getSnapshotDataOnly(state)
+      });
+      await saveStateToCloud();
+      renderBackupList();
+      showToast("ম্যানুয়াল ব্যাকআপ সফলভাবে সেভ হয়েছে।", "success");
+    };
+
+    window.restoreBackupById = async function(id) {
+      const b = state.backups.find((x) => x.id === id);
+      if (!b || !b.data) return;
+      const ok = await askConfirm("ব্যাকআপ রিস্টোর করবেন?", `"${b.label}"-এর ডেটা ফিরিয়ে আনতে চান?`);
+      if (!ok) return;
+
+      const d = JSON.parse(JSON.stringify(b.data));
+      state.currentBalance = round2(d.currentBalance);
+      state.pendingDaily = d.pendingDaily || null;
+      syncPendingDailyLocalMirror(state.pendingDaily);
+      state.dailyProfits = d.dailyProfits || [];
+      state.workDues = d.workDues || [];
+      state.loansGiven = d.loansGiven || [];
+      state.payables = d.payables || [];
+      state.capitalExpenses = d.capitalExpenses || [];
+
+      renderAll();
+      await saveStateToCloud();
+      closeModal("modal-settings");
+      showToast("ব্যাকআপ সফলভাবে রিস্টোর হয়েছে!", "success");
+    };
+
+    window.manualCompactNow = async function() {
+      const did = compactStateIfNeeded(state, true);
+      await saveStateToCloud();
+      showToast(did ? "ডেটা কম্প্যাক্ট সম্পন্ন হয়েছে!" : "স্টোরেজ ইতিমধ্যেই অপ্টিমাইজড আছে।", "info");
+    };
+
+    window.exportToExcel = function() {
+      if (typeof XLSX === "undefined") {
+        showToast("এক্সেল লাইব্রেরি লোড হয়নি।", "error");
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+
+      const summaryRows = [
+        { বিবরণ: "বর্তমান ব্যালেন্স", টাকা: round2(state.currentBalance) },
+        { বিবরণ: "মোট লাভ", টাকা: round2(state.dailyProfits.reduce((s, p) => s + round2(p.profit), 0)) },
+        { বিবরণ: "মোট কাজের বাকি", টাকা: round2(state.workDues.reduce((s, a) => s + round2(a.balance), 0)) },
+        { বিবরণ: "মোট ধার পাবো", টাকা: round2(state.loansGiven.reduce((s, a) => s + round2(a.balance), 0)) },
+        { বিবরণ: "মোট দেবো", টাকা: round2(state.payables.reduce((s, a) => s + round2(a.balance), 0)) }
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "Summary");
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          state.dailyProfits.map((p) => ({
+            তারিখ: p.date,
+            শুরু: p.open,
+            শেষ: p.close,
+            লাভ_ক্ষতি: p.profit,
+            নোট: p.note || ""
+          }))
+        ),
+        "DailyProfit"
+      );
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          state.workDues.map((a) => ({ নাম: a.name, ফোন: a.phone || "", বাকি: a.balance, শুরুর_তারিখ: a.dueStartDate || "" }))
+        ),
+        "WorkDues"
+      );
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          state.loansGiven.map((a) => ({ নাম: a.name, ফোন: a.phone || "", ধার_বাকি: a.balance, শুরুর_তারিখ: a.dueStartDate || "" }))
+        ),
+        "LoansGiven"
+      );
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          state.payables.map((a) => ({ নাম: a.name, ফোন: a.phone || "", দিতে_বাকি: a.balance, শুরুর_তারিখ: a.dueStartDate || "" }))
+        ),
+        "Payables"
+      );
+
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(
+          state.capitalExpenses.map((c) => ({ তারিখ: c.date, ধরন: c.type, টাকা: c.amount, মাধ্যম: c.method, বিবরণ: c.note }))
+        ),
+        "CapitalExpense"
+      );
+
+      // Full lossless JSON backup sheet for exact re-import
+      const rawJson = JSON.stringify(getSnapshotDataOnly(state));
+      const chunks = [];
+      for (let i = 0; i < rawJson.length; i += 30000) {
+        chunks.push({ part: chunks.length + 1, data: rawJson.slice(i, i + 30000) });
+      }
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(chunks), "_RAW_BACKUP");
+
+      XLSX.writeFile(wb, `Star_Cafe_Online_${getISTDateStr()}.xlsx`);
+      showToast("এক্সেল (.xlsx) ফাইল ডাউনলোড হয়েছে!", "success");
+    };
+
+    window.importFromExcel = async function(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      e.target.value = "";
+
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: "array" });
+
+        if (!wb.SheetNames.includes("_RAW_BACKUP")) {
+          showToast("এই এক্সেল ফাইলটি এই অ্যাপ থেকে এক্সপোর্ট করা নয়।", "error");
+          return;
+        }
+
+        const ok = await askConfirm("এক্সেল ডেটা ইম্পোর্ট করবেন?", "এক্সেল ফাইলের ডেটা বর্তমান হিসাবের জায়গায় বসানো হবে।");
+        if (!ok) return;
+
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets["_RAW_BACKUP"]);
+        const jsonStr = rows.sort((a, b) => a.part - b.part).map((r) => r.data).join("");
+        const parsed = JSON.parse(jsonStr);
+
+        state.currentBalance = round2(parsed.currentBalance);
+        state.pendingDaily = parsed.pendingDaily || null;
+        syncPendingDailyLocalMirror(state.pendingDaily);
+        state.dailyProfits = Array.isArray(parsed.dailyProfits) ? parsed.dailyProfits : [];
+        state.workDues = Array.isArray(parsed.workDues) ? parsed.workDues : [];
+        state.loansGiven = Array.isArray(parsed.loansGiven) ? parsed.loansGiven : [];
+        state.payables = Array.isArray(parsed.payables) ? parsed.payables : [];
+        state.capitalExpenses = Array.isArray(parsed.capitalExpenses) ? parsed.capitalExpenses : [];
+
+        renderAll();
+        await saveStateToCloud();
+        closeModal("modal-settings");
+        showToast("এক্সেল ডেটা সফলভাবে ইম্পোর্ট ও সিঙ্ক হয়েছে!", "success");
+      } catch (err) {
+        console.error("Import error:", err);
+        showToast("এক্সেল ইম্পোর্ট করতে সমস্যা হয়েছে।", "error");
+      }
+    };
+
+    /* ==================== 18. BOOTSTRAP ==================== */
+    startISTClock();
+    switchTab("profit");
+    checkUrlHashForQrLogin();
+  </script>
+</body>
+</html>
